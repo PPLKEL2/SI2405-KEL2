@@ -20,6 +20,7 @@ export function Navbar() {
     { label: "Kalkulator BBM", href: "/kalkulator/bbm" },
     { label: "Perawatan", href: "/kalkulator/perawatan" },
     { label: "Energi EV", href: "/kalkulator/energi-ev" },
+    { label: "Charging Rumah", href: "/kalkulator/charging-rumah" },
     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },

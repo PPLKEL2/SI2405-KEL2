@@ -549,4 +549,67 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.equal(mitraRes.data.data.dailyLeads.length, 7);
     assert.ok(mitraRes.data.data.topRecommendedUnits.length >= 3);
   });
+
+  test("PBI 19 (KEL2-169..173): Simulator Kelayakan & Estimasi Waktu Charging EV di Rumah", async () => {
+    // Skenario 1: Daya Rumah 2200 VA, Charger 0.84 kW (840 W), Kebutuhan 2.7 kWh -> CUKUP & AMAN
+    const safeRes = await apiRequest("/calculations/home-charging", {
+      method: "POST",
+      body: {
+        homePowerVa: 2200,
+        chargerPowerKw: 0.84,
+        energyNeededKwh: 2.7,
+        householdLoadWatt: 0,
+      },
+    });
+    assert.equal(safeRes.status, 200);
+    assert.equal(safeRes.data.data.status, "CUKUP");
+    assert.equal(safeRes.data.data.isSufficient, true);
+    assert.equal(safeRes.data.data.hasOverloadRisk, false);
+    assert.equal(safeRes.data.data.chargerPowerWatt, 840);
+    assert.equal(safeRes.data.data.estimatedHours, 3.21);
+    assert.equal(safeRes.data.data.overloadWarning, null);
+
+    // Skenario 2: Daya Rumah 2200 VA, Charger 2.0 kW (2000 W > 80% batas aman 1760 W) -> CUKUP_BERISIKO + Peringatan Overload
+    const warnRes = await apiRequest("/calculations/home-charging", {
+      method: "POST",
+      body: {
+        homePowerVa: 2200,
+        chargerPowerKw: 2.0,
+        energyNeededKwh: 10,
+      },
+    });
+    assert.equal(warnRes.status, 200);
+    assert.equal(warnRes.data.data.status, "CUKUP_BERISIKO");
+    assert.equal(warnRes.data.data.isSufficient, true);
+    assert.equal(warnRes.data.data.hasOverloadRisk, true);
+    assert.equal(warnRes.data.data.estimatedHours, 5);
+    assert.ok(warnRes.data.data.overloadWarning.includes("Overload"));
+
+    // Skenario 3: Daya Rumah 1300 VA, Charger 6.6 kW (6600 W > 1300 VA) -> TIDAK_CUKUP + Peringatan Overload
+    const overloadRes = await apiRequest("/calculations/home-charging", {
+      method: "POST",
+      body: {
+        homePowerVa: 1300,
+        chargerPowerKw: 6.6,
+        energyNeededKwh: 26.7,
+      },
+    });
+    assert.equal(overloadRes.status, 200);
+    assert.equal(overloadRes.data.data.status, "TIDAK_CUKUP");
+    assert.equal(overloadRes.data.data.isSufficient, false);
+    assert.equal(overloadRes.data.data.isOverloaded, true);
+    assert.equal(overloadRes.data.data.deficitWatt, 5300);
+    assert.ok(overloadRes.data.data.overloadWarning.includes("Overload"));
+
+    // Skenario 4: Input tidak valid -> 400
+    const badRes = await apiRequest("/calculations/home-charging", {
+      method: "POST",
+      body: {
+        homePowerVa: 0,
+        chargerPowerKw: -2,
+        energyNeededKwh: 0,
+      },
+    });
+    assert.equal(badRes.status, 400);
+  });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, formatNumberId, formatRupiah } from "@/lib/api";
 
@@ -423,6 +424,12 @@ export default function EvEnergySimulatorPage() {
                   </span>
                 </div>
               </div>
+              <Link
+                href="/kalkulator/charging-rumah"
+                className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] hover:underline"
+              >
+                Cek kelayakan daya meteran &amp; waktu charging di rumah →
+              </Link>
             </div>
 
             {/* 4. Konsumsi Energi Input Manual */}

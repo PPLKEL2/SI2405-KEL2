@@ -4,6 +4,7 @@ import {
   calculateComparison,
   calculateEvEnergy,
   calculateFuelCost,
+  calculateHomeCharging,
   calculateIceMaintenance,
 } from "../calculations/sprint1-calculators.js";
 import {
@@ -155,4 +156,29 @@ calculationsRouter.post(
     });
   }
 );
+
+// PBI 19 (KEL2-169..173): Simulator Kelayakan & Estimasi Waktu Charging EV di Rumah (Publik / Guest)
+calculationsRouter.post(
+  "/calculations/home-charging",
+  (req: Request, res: Response) => {
+    const result = calculateHomeCharging(req.body ?? {});
+    if (!result.ok || !result.data) {
+      const firstErr =
+        Object.values(result.errors ?? {})[0] || "Parameter kelayakan charging rumah tidak valid.";
+      res.status(400).json({
+        success: false,
+        error: firstErr,
+        errors: result.errors,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: result.data,
+      timestamp: new Date().toISOString(),
+    });
+  }
+);
+
 

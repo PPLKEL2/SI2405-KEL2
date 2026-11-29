@@ -7,6 +7,9 @@ import type {
   FacilityRouteResult,
   FuelCostInput,
   FuelCostResult,
+  HomeChargingFeasibilityStatus,
+  HomeChargingInput,
+  HomeChargingResult,
   IceMaintenanceInput,
   IceMaintenanceResult,
   MaintenanceComponentItem,
@@ -634,4 +637,153 @@ export function computeFacilityRouteLocal(input: {
     },
   };
 }
+
+// PBI 19 (KEL2-169..173): Simulator Kelayakan & Estimasi Waktu Charging EV di Rumah
+const PLN_POWER_TIERS_VA = [
+  450, 900, 1300, 2200, 3500, 4400, 5500, 6600, 7700, 11000, 13200, 16500, 23000,
+];
+
+export function calculateHomeCharging(input: Partial<HomeChargingInput>): {
+  ok: boolean;
+  data?: HomeChargingResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+
+  const rawHomePower = Number(input.homePowerVa);
+  if (!Number.isFinite(rawHomePower) || rawHomePower <= 0 || rawHomePower > 200000) {
+    errors.homePowerVa = "Daya listrik rumah wajib diisi angka lebih besar dari 0 VA.";
+  }
+
+  const rawChargerPower = Number(input.chargerPowerKw);
+  if (!Number.isFinite(rawChargerPower) || rawChargerPower <= 0 || rawChargerPower > 100000) {
+    errors.chargerPowerKw = "Daya charger wajib diisi angka lebih besar dari 0 kW (atau Watt).";
+  }
+
+  const energyNeededKwh = Number(input.energyNeededKwh);
+  if (!Number.isFinite(energyNeededKwh) || energyNeededKwh <= 0 || energyNeededKwh > 500) {
+    errors.energyNeededKwh = "Kebutuhan energi wajib diisi angka lebih besar dari 0 kWh.";
+  }
+
+  const rawHouseholdLoad =
+    input.householdLoadWatt !== undefined && String(input.householdLoadWatt).trim() !== ""
+      ? Number(input.householdLoadWatt)
+      : 0;
+  if (!Number.isFinite(rawHouseholdLoad) || rawHouseholdLoad < 0 || rawHouseholdLoad > 100000) {
+    errors.householdLoadWatt = "Beban peralatan rumah tangga tidak boleh bernilai negatif.";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  // ponytail: dual-unit normalization so both VA/Watt (>=100) and kVA/kW (<100) work seamlessly
+  const homePowerVa =
+    rawHomePower < 100 ? Math.round(rawHomePower * 1000) : Math.round(rawHomePower);
+  const homePowerKw = Number((homePowerVa / 1000).toFixed(2));
+
+  const chargerPowerKw =
+    rawChargerPower >= 100
+      ? Number((rawChargerPower / 1000).toFixed(3))
+      : Number(rawChargerPower.toFixed(3));
+  const chargerPowerWatt = Math.round(chargerPowerKw * 1000);
+
+  const householdLoadWatt = Math.round(rawHouseholdLoad);
+  const totalLoadWatt = chargerPowerWatt + householdLoadWatt;
+
+  // Batas aman beban kontinu instalasi rumah tangga & MCB PLN = 80% kapasitas terpasang
+  const safeLimitWatt = Math.round(homePowerVa * 0.8);
+  const remainingPowerWatt = homePowerVa - totalLoadWatt;
+  const safeMarginWatt = safeLimitWatt - totalLoadWatt;
+  const deficitWatt = Math.max(0, totalLoadWatt - homePowerVa);
+  const utilizationPercentage = Number(((totalLoadWatt / homePowerVa) * 100).toFixed(1));
+
+  // KEL2-170: Estimasi waktu charging = Kebutuhan Energi (kWh) / Daya Charger (kW)
+  const rawHours = energyNeededKwh / chargerPowerKw;
+  const estimatedHours = Number(rawHours.toFixed(2));
+  const estimatedMinutesTotal = Math.max(1, Math.round(rawHours * 60));
+  const hoursPart = Math.floor(estimatedMinutesTotal / 60);
+  const minsPart = estimatedMinutesTotal % 60;
+  const durationFormatted =
+    hoursPart === 0
+      ? `${minsPart} menit`
+      : minsPart === 0
+      ? `${hoursPart} jam`
+      : `${hoursPart} jam ${minsPart} menit`;
+
+  const requiredMinVa = Math.ceil(totalLoadWatt / 0.8);
+  const recommendedPlnVa =
+    PLN_POWER_TIERS_VA.find((tier) => tier >= requiredMinVa) ||
+    Math.ceil(requiredMinVa / 1000) * 1000;
+
+  // KEL2-171, KEL2-172, KEL2-173: Evaluasi kecukupan daya, status kelayakan, & peringatan overload
+  let isSufficient = true;
+  let hasOverloadRisk = false;
+  let isOverloaded = false;
+  let status: HomeChargingFeasibilityStatus = "CUKUP";
+  let statusLabel = "Cukup — Layak untuk Charging di Rumah";
+  let ruleExplanation = `Total beban charging (${totalLoadWatt.toLocaleString("id-ID")} W) berada di bawah batas aman kontinu 80% daya rumah (${safeLimitWatt.toLocaleString("id-ID")} VA dari ${homePowerVa.toLocaleString("id-ID")} VA).`;
+  let overloadWarning: string | null = null;
+
+  if (totalLoadWatt > homePowerVa) {
+    isSufficient = false;
+    hasOverloadRisk = true;
+    isOverloaded = true;
+    status = "TIDAK_CUKUP";
+    statusLabel = "Tidak Cukup — Daya Rumah Tidak Memadai";
+    ruleExplanation = `Total kebutuhan daya (${totalLoadWatt.toLocaleString("id-ID")} W) melebihi kapasitas daya listrik rumah terpasang (${homePowerVa.toLocaleString("id-ID")} VA) sebesar ${deficitWatt.toLocaleString("id-ID")} VA.`;
+    overloadWarning = `Peringatan Overload: Daya charger (${chargerPowerWatt.toLocaleString("id-ID")} W)${
+      householdLoadWatt > 0
+        ? ` ditambah beban rumah (${householdLoadWatt.toLocaleString("id-ID")} W)`
+        : ""
+    } mencapai ${utilizationPercentage}% dari kapasitas meteran ${homePowerVa.toLocaleString("id-ID")} VA (kurang ${deficitWatt.toLocaleString("id-ID")} VA). Pengisian akan menyebabkan overload dan MCB meteran PLN langsung trip (listrik padam). Disarankan tambah daya PLN minimal ke ${recommendedPlnVa.toLocaleString("id-ID")} VA atau gunakan charger berdaya lebih rendah.`;
+  } else if (totalLoadWatt > safeLimitWatt) {
+    isSufficient = true;
+    hasOverloadRisk = true;
+    isOverloaded = false;
+    status = "CUKUP_BERISIKO";
+    statusLabel = "Cukup — Waspada Potensi Overload";
+    ruleExplanation = `Daya rumah (${homePowerVa.toLocaleString("id-ID")} VA) secara teknis cukup untuk menampung beban (${totalLoadWatt.toLocaleString("id-ID")} W), namun melewati batas aman beban kontinu 80% (${safeLimitWatt.toLocaleString("id-ID")} VA).`;
+    overloadWarning = `Peringatan Potensi Overload: Beban pengisian memakan ${utilizationPercentage}% kapasitas daya rumah dan hanya menyisakan ${remainingPowerWatt.toLocaleString("id-ID")} VA. Berisiko terjadi overload (MCB trip) apabila peralatan listrik rumah tangga lain menyala bersamaan. Matikan perangkat berdaya besar saat charging atau naikkan daya PLN ke ${recommendedPlnVa.toLocaleString("id-ID")} VA.`;
+  }
+
+  const defaultTariff =
+    homePowerVa <= 900 ? 1352 : homePowerVa <= 2200 ? 1444.7 : 1699.53;
+  const tariffPerKwh =
+    Number.isFinite(Number(input.homeTariffPerKwh)) && Number(input.homeTariffPerKwh) > 0
+      ? Number(input.homeTariffPerKwh)
+      : defaultTariff;
+  const estimatedChargingCostIdr = Math.round(energyNeededKwh * tariffPerKwh);
+
+  return {
+    ok: true,
+    data: {
+      homePowerVa,
+      homePowerKw,
+      safeLimitWatt,
+      chargerPowerKw,
+      chargerPowerWatt,
+      householdLoadWatt,
+      totalLoadWatt,
+      remainingPowerWatt,
+      safeMarginWatt,
+      deficitWatt,
+      utilizationPercentage,
+      energyNeededKwh: Number(energyNeededKwh.toFixed(2)),
+      estimatedHours,
+      estimatedMinutesTotal,
+      durationFormatted,
+      isSufficient,
+      hasOverloadRisk,
+      isOverloaded,
+      status,
+      statusLabel,
+      ruleExplanation,
+      overloadWarning,
+      recommendedPlnVa,
+      estimatedChargingCostIdr,
+    },
+  };
+}
+
 

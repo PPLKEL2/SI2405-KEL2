@@ -257,7 +257,7 @@ export default function HomePage() {
 
             {/* Feature 3 */}
             <Link
-              href="/kalkulator/energi-ev"
+              href="/kalkulator/charging-rumah"
               className="group rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#2563EB] hover:shadow-xs"
             >
               <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#EEF5FF] text-[#2563EB]">
