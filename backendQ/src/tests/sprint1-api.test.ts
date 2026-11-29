@@ -224,7 +224,6 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.equal(resMitra.data.data.user.role, "MITRA");
     assert.equal(resMitra.data.data.user.passwordHash, undefined);
     assert.equal(resMitra.data.data.redirectTo, "/mitra/katalog");
-    assert.equal(resMitra.data.data.redirectTo, "/mitra");
     mitraCookie = extractCookieToken(resMitra.setCookie);
 
     const resSuper = await apiRequest("/auth/login", {
