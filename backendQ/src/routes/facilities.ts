@@ -211,7 +211,6 @@ facilitiesRouter.patch(
 );
 
 // PBI 05: Hapus permanen fasilitas beserta tarif terkait (Khusus Admin Mitra)
-// PBI 05: Nonaktifkan Fasilitas via DELETE (Khusus Admin Mitra)
 facilitiesRouter.delete(
   "/facilities/:id",
   requireRole("MITRA"),
@@ -219,8 +218,6 @@ facilitiesRouter.delete(
     const id = Number(req.params.id);
     const deleted = facilityRepository.deleteFacility(id);
     if (!deleted) {
-    const updated = facilityRepository.setFacilityActiveStatus(id, false);
-    if (!updated) {
       res.status(404).json({
         success: false,
         error: "Fasilitas tidak ditemukan.",
@@ -231,8 +228,6 @@ facilitiesRouter.delete(
       success: true,
       message: `Fasilitas ${deleted.name} berhasil dihapus.`,
       data: deleted,
-      message: `Fasilitas ${updated.name} berhasil dinonaktifkan.`,
-      data: updated,
     });
   }
 );

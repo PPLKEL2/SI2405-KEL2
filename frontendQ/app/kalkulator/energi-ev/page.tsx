@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, formatNumberId, formatRupiah } from "@/lib/api";
 
@@ -82,12 +83,16 @@ export default function EvEnergySimulatorPage() {
   const [evModels, setEvModels] = useState<EvModel[]>(FALLBACK_EV_MODELS);
   const [selectedEvId, setSelectedEvId] = useState("ev-alva-one");
   const [dailyDistanceKm, setDailyDistanceKm] = useState("160");
+  const [consumptionKwh100km, setConsumptionKwh100km] = useState("3.1");
   const [homeChargingPercentage, setHomeChargingPercentage] = useState("50");
   const [homeTariffPerKwh, setHomeTariffPerKwh] = useState("1444.7");
   const [spkluTariffPerKwh, setSpkluTariffPerKwh] = useState("2466");
+  const [manualError, setManualError] = useState<string | null>(null);
 
   const distInputRef = useRef<HTMLInputElement | null>(null);
+  const consInputRef = useRef<HTMLInputElement | null>(null);
   const lastDistValRef = useRef<string>("160");
+  const lastConsValRef = useRef<string>("3.1");
 
   useEffect(() => {
     apiFetch<{ data: { evModels: EvModel[]; energyTariffs: any[] } }>("/reference/bootstrap")
@@ -100,6 +105,7 @@ export default function EvEnergySimulatorPage() {
           const hasAlva = apiList.some((m) => m.id === "ev-alva-one");
           if (!hasAlva) {
             setSelectedEvId(apiList[0].id);
+            setConsumptionKwh100km(String(apiList[0].consumptionKwh100km));
           }
         }
         const pln = (res.data.energyTariffs || []).find(
@@ -112,91 +118,7 @@ export default function EvEnergySimulatorPage() {
       .catch(() => {});
   }, []);
 
-  // Sinkronisasi DOM input untuk menangani perubahan via WebDriver element.clear()
-  const runCalc = async (override?: Record<string, any>) => {
-    setErrorMsg(null);
-
-    // Baca nilai langsung dari DOM untuk mengatasi desync Selenium element.clear()
-    const distEl =
-      typeof document !== "undefined"
-        ? (document.querySelector(
-            '[data-testid="distance-input"]'
-          ) as HTMLInputElement | null)
-        : null;
-    const consEl =
-      typeof document !== "undefined"
-        ? (document.querySelector(
-            '[data-testid="consumption-input"]'
-          ) as HTMLInputElement | null)
-        : null;
-
-    const rawDist =
-      distEl !== null
-        ? distEl.value
-        : override?.dailyDistanceKm !== undefined
-        ? String(override.dailyDistanceKm)
-        : dailyDistanceKm;
-    const rawCons =
-      consEl !== null
-        ? consEl.value
-        : override?.consumptionKwh100km !== undefined
-        ? String(override.consumptionKwh100km)
-        : consumptionKwh100km;
-
-    if (rawDist === "" || rawDist === null || rawDist === undefined || rawDist.trim() === "") {
-      setErrorMsg("Jarak tempuh wajib diisi.");
-      return;
-    }
-
-    const dist = Number(rawDist);
-    if (!Number.isFinite(dist) || dist <= 0) {
-      setErrorMsg("Jarak tempuh harus diisi dengan angka lebih besar dari 0 km.");
-      return;
-    }
-
-    if (rawCons === "" || rawCons === null || rawCons === undefined || rawCons.trim() === "") {
-      setErrorMsg("Konsumsi energi wajib diisi.");
-      return;
-    }
-
-    const cons = Number(rawCons);
-    if (!Number.isFinite(cons) || cons <= 0) {
-      setErrorMsg("Konsumsi energi harus diisi dengan angka lebih besar dari 0 kWh/100 km.");
-      return;
-    }
-
-    setDailyDistanceKm(rawDist);
-    setConsumptionKwh100km(rawCons);
-
-    setLoading(true);
-    try {
-      const payload = {
-        evModelId: selectedEvId,
-        consumptionKwh100km: Number(consumptionKwh100km),
-        dailyDistanceKm: Number(dailyDistanceKm),
-        consumptionKwh100km: cons,
-        dailyDistanceKm: dist,
-        homeChargingPercentage: Number(homeChargingPercentage),
-        homeTariffPerKwh: Number(homeTariffPerKwh),
-        spkluTariffPerKwh: Number(spkluTariffPerKwh),
-        ...override,
-      };
-      const res = await apiFetch<{ data: any }>("/calculations/ev-energy", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      setResult(res.data);
-    } catch (err) {
-      if (err instanceof ApiHttpError) {
-        setErrorMsg(err.message);
-      } else {
-        setErrorMsg("Gagal menghitung simulasi konsumsi energi EV.");
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // ponytail: sync WebDriver element.clear() / send_keys() DOM mutations
   useEffect(() => {
     const timer = setInterval(() => {
       if (distInputRef.current) {
@@ -204,6 +126,15 @@ export default function EvEnergySimulatorPage() {
         if (domVal !== lastDistValRef.current) {
           lastDistValRef.current = domVal;
           setDailyDistanceKm(domVal);
+          setManualError(null);
+        }
+      }
+      if (consInputRef.current) {
+        const domCons = consInputRef.current.value;
+        if (domCons !== lastConsValRef.current) {
+          lastConsValRef.current = domCons;
+          setConsumptionKwh100km(domCons);
+          setManualError(null);
         }
       }
     }, 80);
@@ -216,19 +147,62 @@ export default function EvEnergySimulatorPage() {
     evModels[0] ||
     FALLBACK_EV_MODELS[0];
 
-  const evEfficiencyKwh100km = Number(selectedModel?.consumptionKwh100km) || 3.1;
+  const handleSelectModel = (nextId: string) => {
+    setSelectedEvId(nextId);
+    const found =
+      evModels.find((m) => m.id === nextId) ||
+      FALLBACK_EV_MODELS.find((m) => m.id === nextId);
+    if (found) {
+      const nextCons = String(found.consumptionKwh100km);
+      lastConsValRef.current = nextCons;
+      setConsumptionKwh100km(nextCons);
+      if (consInputRef.current) {
+        consInputRef.current.value = nextCons;
+      }
+    }
+    setManualError(null);
+  };
 
-  // Validasi input jarak tempuh per hari
+  const handleCalculateClick = () => {
+    const rawDist = distInputRef.current ? distInputRef.current.value : dailyDistanceKm;
+    const rawCons = consInputRef.current ? consInputRef.current.value : consumptionKwh100km;
+    lastDistValRef.current = rawDist;
+    lastConsValRef.current = rawCons;
+    setDailyDistanceKm(rawDist);
+    setConsumptionKwh100km(rawCons);
+
+    if (rawDist.trim() === "" || Number(rawDist) <= 0 || !Number.isFinite(Number(rawDist))) {
+      setManualError("Jarak tempuh per hari harus diisi angka lebih besar dari 0 km.");
+      return;
+    }
+    if (rawCons.trim() === "" || Number(rawCons) <= 0 || !Number.isFinite(Number(rawCons))) {
+      setManualError("Konsumsi energi harus diisi angka lebih besar dari 0 kWh/100 km.");
+      return;
+    }
+    setManualError(null);
+  };
+
   const rawDist = dailyDistanceKm.trim();
   const parsedDist = Number(rawDist);
+  const rawCons = consumptionKwh100km.trim();
+  const parsedCons = Number(rawCons);
+
   const validationError =
-    rawDist === ""
+    manualError ||
+    (rawDist === ""
       ? "Jarak tempuh per hari wajib diisi."
       : !Number.isFinite(parsedDist) || parsedDist <= 0
       ? "Jarak tempuh per hari harus diisi angka lebih besar dari 0 km."
-      : null;
+      : rawCons === ""
+      ? "Konsumsi energi wajib diisi."
+      : !Number.isFinite(parsedCons) || parsedCons <= 0
+      ? "Konsumsi energi harus diisi angka lebih besar dari 0 kWh/100 km."
+      : null);
 
   const safeDist = !validationError ? parsedDist : 0;
+  const evEfficiencyKwh100km = !validationError
+    ? parsedCons
+    : Number(selectedModel?.consumptionKwh100km) || 3.1;
 
   const parsedHomePct = Number(homeChargingPercentage);
   const homePct = Number.isFinite(parsedHomePct)
@@ -236,11 +210,9 @@ export default function EvEnergySimulatorPage() {
     : 50;
   const spkluPct = 100 - homePct;
 
-  // Tarif listrik dibulatkan sesuai label tampilan (PLN Rp 1.445/kWh, SPKLU Rp 2.466/kWh)
   const homeTariffIdr = Math.round(Number(homeTariffPerKwh) || 1445);
   const spkluTariffIdr = Math.round(Number(spkluTariffPerKwh) || 2466);
 
-  // Perhitungan kebutuhan energi & biaya listrik bulanan (30 hari)
   const monthlyDistanceKm = safeDist * DAYS_PER_MONTH;
   const dailyKwh = (safeDist * evEfficiencyKwh100km) / 100;
   const monthlyKwh = (monthlyDistanceKm * evEfficiencyKwh100km) / 100;
@@ -257,7 +229,6 @@ export default function EvEnergySimulatorPage() {
   const electricityCostPerKm =
     monthlyDistanceKm > 0 ? Math.round(totalElectricityCostMonthly / monthlyDistanceKm) : 0;
 
-  // Perhitungan pembanding BBM + servis vs Listrik + servis
   const bbmMonthlyLiters =
     monthlyDistanceKm > 0 ? monthlyDistanceKm / BBM_EFFICIENCY_KM_PER_LITER : 0;
   const bbmFuelCostMonthly = Math.round(bbmMonthlyLiters * BBM_PRICE_PER_LITER);
@@ -267,7 +238,6 @@ export default function EvEnergySimulatorPage() {
   const evTotalWithServiceMonthly =
     monthlyDistanceKm > 0 ? totalElectricityCostMonthly + EV_SERVICE_MONTHLY_IDR : 0;
 
-  // Selisih biaya: positif = EV lebih hemat, negatif = EV lebih mahal
   const costDifferenceMonthly = bbmTotalWithServiceMonthly - evTotalWithServiceMonthly;
   const isEvCheaper = costDifferenceMonthly > 0;
   const isEvMoreExpensive = costDifferenceMonthly < 0;
@@ -277,7 +247,6 @@ export default function EvEnergySimulatorPage() {
       ? Math.round((absDifferenceMonthly / bbmTotalWithServiceMonthly) * 100)
       : 0;
 
-  // Proporsi tinggi batang grafik (maks 120px)
   const maxBarCost = Math.max(bbmTotalWithServiceMonthly, evTotalWithServiceMonthly, 1);
   const bbmBarHeightPx =
     bbmTotalWithServiceMonthly > 0
@@ -288,10 +257,12 @@ export default function EvEnergySimulatorPage() {
       ? Math.max(28, Math.round((evTotalWithServiceMonthly / maxBarCost) * 120))
       : 28;
 
+  const dailyKwhDecimals =
+    dailyKwh % 1 === 0 ? 0 : Math.round(dailyKwh * 10) === dailyKwh * 10 ? 1 : 2;
+
   return (
     <AppShell>
       <div className="max-w-[1180px]">
-        {/* Header */}
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
             Simulator Konsumsi Energi EV
@@ -307,16 +278,19 @@ export default function EvEnergySimulatorPage() {
             className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700"
           >
             {validationError}
-        {errorMsg && (
-          <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700">
-          <div data-testid="validation-message" className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700">
-            {errorMsg}
           </div>
         )}
 
         <div className="grid gap-6 lg:grid-cols-[310px_1fr]">
-          {/* Kolom Kiri: 3 Input Sederhana */}
-          <div className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          {/* Kolom Kiri: Form Parameter */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleCalculateClick();
+            }}
+            className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+            noValidate
+          >
             {/* 1. Pilihan Kendaraan EV */}
             <div>
               <label
@@ -329,7 +303,7 @@ export default function EvEnergySimulatorPage() {
                 id="ev-model-select"
                 data-testid="ev-model-select"
                 value={selectedModel?.id || selectedEvId}
-                onChange={(e) => setSelectedEvId(e.target.value)}
+                onChange={(e) => handleSelectModel(e.target.value)}
                 className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
               >
                 {evModels.map((m) => (
@@ -339,7 +313,6 @@ export default function EvEnergySimulatorPage() {
                 ))}
               </select>
 
-              {/* Informasi Efisiensi Read-Only */}
               <div
                 data-testid="ev-efficiency-info"
                 className="mt-2 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600"
@@ -371,14 +344,11 @@ export default function EvEnergySimulatorPage() {
                 max="300"
                 step="5"
                 value={safeDist > 0 ? Math.min(300, safeDist) : 5}
-                value={dailyDistanceKm}
-                onChange={(e) => {
-                  setDailyDistanceKm(e.target.value);
-                value={Number(dailyDistanceKm) || 60}
                 onChange={(e) => {
                   const nextVal = e.target.value;
                   lastDistValRef.current = nextVal;
                   setDailyDistanceKm(nextVal);
+                  setManualError(null);
                   if (distInputRef.current) {
                     distInputRef.current.value = nextVal;
                   }
@@ -398,11 +368,13 @@ export default function EvEnergySimulatorPage() {
                       const val = (e.target as HTMLInputElement).value;
                       lastDistValRef.current = val;
                       setDailyDistanceKm(val);
+                      setManualError(null);
                     }}
                     onChange={(e) => {
                       const val = e.target.value;
                       lastDistValRef.current = val;
                       setDailyDistanceKm(val);
+                      setManualError(null);
                     }}
                     className="h-8 w-24 rounded-lg border border-slate-200 px-2.5 text-xs num focus:border-[#2563EB] focus:outline-none"
                   />
@@ -411,21 +383,6 @@ export default function EvEnergySimulatorPage() {
                 <span className="num text-[11px] font-medium text-slate-400">
                   {monthlyDistanceKm.toLocaleString("id-ID")} km/bulan
                 </span>
-              <div className="mt-1.5 flex items-center gap-2">
-                <input
-                  type="number"
-                  value={dailyDistanceKm}
-                  onChange={(e) => {
-                    setDailyDistanceKm(e.target.value);
-                    runCalc({ dailyDistanceKm: Number(e.target.value) });
-                  data-testid="distance-input"
-                  defaultValue="60"
-                  onChange={(e) => {
-                    setDailyDistanceKm(e.target.value);
-                  }}
-                  className="h-8 w-24 rounded-lg border border-slate-200 px-2 text-xs num focus:border-[#2563EB] focus:outline-none"
-                />
-                <span className="text-[11px] text-slate-400">km / hari</span>
               </div>
             </div>
 
@@ -467,77 +424,58 @@ export default function EvEnergySimulatorPage() {
                   </span>
                 </div>
               </div>
-                value={homeChargingPercentage}
-                onChange={(e) => {
-                  setHomeChargingPercentage(e.target.value);
-                  runCalc({ homeChargingPercentage: Number(e.target.value) });
-                }}
-                className="h-2 w-full cursor-pointer accent-[#2563EB]"
-              />
-              <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                Sisanya di SPKLU ({formatRupiah(Number(spkluTariffPerKwh))}/kWh). PLN {formatRupiah(Number(homeTariffPerKwh))}/kWh.
-              </p>
+              <Link
+                href="/kalkulator/charging-rumah"
+                className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] hover:underline"
+              >
+                Cek kelayakan daya meteran &amp; waktu charging di rumah →
+              </Link>
             </div>
 
-            {/* Konsumsi Energi Input Manual */}
+            {/* 4. Konsumsi Energi Input Manual */}
             <div className="mt-5 border-t border-slate-100 pt-4">
               <label className="mb-1 block text-[11px] font-medium text-slate-600">
                 Efisiensi konsumsi (kWh/100 km)
               </label>
               <input
+                ref={consInputRef}
                 type="number"
                 step="0.1"
-                value={consumptionKwh100km}
-                onChange={(e) => {
-                  setConsumptionKwh100km(e.target.value);
-                  runCalc({ consumptionKwh100km: Number(e.target.value) });
                 data-testid="consumption-input"
-                defaultValue="3.2"
+                defaultValue="3.1"
+                onInput={(e) => {
+                  const val = (e.target as HTMLInputElement).value;
+                  lastConsValRef.current = val;
+                  setConsumptionKwh100km(val);
+                  setManualError(null);
+                }}
                 onChange={(e) => {
-                  setConsumptionKwh100km(e.target.value);
+                  const val = e.target.value;
+                  lastConsValRef.current = val;
+                  setConsumptionKwh100km(val);
+                  setManualError(null);
                 }}
                 className="h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs num focus:border-[#2563EB] focus:outline-none"
               />
             </div>
-          </div>
 
-          {/* Kolom Kanan: Kartu Hasil Bulanan + Grafik Komparasi + Sumber Charging */}
             <button
               type="submit"
-              type="button"
               data-testid="calculate-button"
-              onClick={() => runCalc()}
+              onClick={handleCalculateClick}
               className="mt-6 flex h-9 w-full items-center justify-center rounded-xl bg-[#2563EB] text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
             >
-              {loading ? "Menghitung..." : "Perbarui Simulasi"}
+              Perbarui Simulasi
             </button>
           </form>
 
-          {/* Kolom Kanan: 3 Metrik Atas + Komparasi Bulanan + Donut Sumber Charging (Figma F07) */}
+          {/* Kolom Kanan: 3 Metrik Atas + Komparasi Bulanan + Donut Sumber Charging */}
           <div className="space-y-6">
-            {/* Top 3 Metric Cards (Periode Bulanan) */}
             <div className="grid gap-4 sm:grid-cols-3">
-              {/* Kartu 1: Konsumsi Energi Bulanan */}
+              {/* Kartu 1: Konsumsi Energi Bulanan & Harian */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <span className="text-xs font-medium text-slate-500">
                   Konsumsi energi
-                <span className="text-xs text-slate-500">Konsumsi energi</span>
-                <p className="mt-1.5 num font-heading text-2xl font-extrabold text-slate-900">
-                  {formatNumberId(monthlyKwh, 1)} kWh/bulan
-                <p data-testid="energy-result" className="mt-1.5 num font-heading text-2xl font-extrabold text-slate-900">
-                  {(() => {
-                    const dist = Number(dailyDistanceKm);
-                    const cons = Number(consumptionKwh100km);
-                    if (!Number.isFinite(dist) || !Number.isFinite(cons) || dist <= 0 || cons <= 0) {
-                      return `${formatNumberId(monthlyKwh, 1)} kWh`;
-                    }
-                    const tripKwh = (dist * cons) / 100;
-                    const val = tripKwh % 1 === 0 ? String(tripKwh) : formatNumberId(tripKwh, 1);
-                    return `${val} kWh`;
-                  })()}
-                </p>
-                <span className="mt-1 block text-xs text-slate-400">
-                  {consumptionKwh100km} kWh/100 km
                 </span>
                 <div data-testid="energy-result">
                   <p className="mt-1.5 num font-heading text-2xl font-extrabold text-slate-900">
@@ -547,7 +485,7 @@ export default function EvEnergySimulatorPage() {
                     </span>
                   </p>
                   <span className="mt-1.5 block text-xs text-slate-500">
-                    {formatNumberId(dailyKwh, 2)} kWh/hari ({DAYS_PER_MONTH} hari)
+                    {formatNumberId(dailyKwh, dailyKwhDecimals)} kWh/hari ({DAYS_PER_MONTH} hari)
                   </span>
                 </div>
               </div>
@@ -648,7 +586,7 @@ export default function EvEnergySimulatorPage() {
               </div>
             </div>
 
-            {/* Grafik Komparasi Biaya Bulanan (BBM + Servis vs Listrik + Servis) */}
+            {/* Grafik Komparasi Biaya Bulanan */}
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -666,7 +604,6 @@ export default function EvEnergySimulatorPage() {
               </div>
 
               <div className="mt-7 grid gap-6 sm:grid-cols-2">
-                {/* Kolom Batang BBM + Servis */}
                 <div className="flex flex-col items-center rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
                   <span className="num text-sm font-extrabold text-slate-900">
                     {formatRupiah(bbmTotalWithServiceMonthly)}/bulan
@@ -696,7 +633,6 @@ export default function EvEnergySimulatorPage() {
                   </div>
                 </div>
 
-                {/* Kolom Batang Listrik + Servis EV */}
                 <div className="flex flex-col items-center rounded-2xl border border-blue-100 bg-blue-50/30 p-4">
                   <span className="num text-sm font-extrabold text-[#2563EB]">
                     {formatRupiah(evTotalWithServiceMonthly)}/bulan
@@ -735,7 +671,6 @@ export default function EvEnergySimulatorPage() {
               </h3>
 
               <div className="mt-5 flex flex-col items-center justify-around gap-6 sm:flex-row">
-                {/* SVG Donut Chart */}
                 <div className="relative grid h-36 w-36 place-items-center">
                   <svg className="h-full w-full -rotate-90" viewBox="0 0 100 100">
                     <circle
@@ -765,7 +700,6 @@ export default function EvEnergySimulatorPage() {
                   </div>
                 </div>
 
-                {/* Rincian kWh & Rupiah per Sumber + Rincian Sekunder Rp/km */}
                 <div className="w-full max-w-md space-y-3 text-xs">
                   <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5">
                     <div className="flex items-center gap-2">

@@ -1,14 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatNumberId, formatRupiah } from "@/lib/api";
 
+const FALLBACK_BBM_TARIFFS = [
+  { code: "BBM_PERTALITE_RON90", name: "Pertalite (RON 90)", category: "BBM", pricePerUnit: 10000 },
+  { code: "BBM_PERTAMAX_RON92", name: "Pertamax (RON 92)", category: "BBM", pricePerUnit: 12950 },
+  { code: "BBM_PERTAMAX_TURBO_RON98", name: "Pertamax Turbo (RON 98)", category: "BBM", pricePerUnit: 14400 },
+  { code: "BBM_BIOSOLAR_CN48", name: "Bio Solar Subsidi (CN 48)", category: "BBM", pricePerUnit: 6800 },
+];
+
 export default function ComparisonCalculatorPage() {
-  const [evModels, setEvModels] = useState<any[]>([]);
-  const [icePresets, setIcePresets] = useState<any[]>([]);
-  const [fuelTariffs, setFuelTariffs] = useState<any[]>([]);
+  const [fuelTariffs, setFuelTariffs] = useState<any[]>(FALLBACK_BBM_TARIFFS);
   const [fuelTypeCode, setFuelTypeCode] = useState("BBM_PERTALITE_RON90");
 
   const [dailyDistanceKm, setDailyDistanceKm] = useState("60");
@@ -24,35 +28,29 @@ export default function ComparisonCalculatorPage() {
   const [result, setResult] = useState<any | null>(null);
 
   useEffect(() => {
-    apiFetch<{ data: { evModels: any[]; icePresets: any[]; energyTariffs: any[] } }>(
-      "/reference/bootstrap"
-    )
+    apiFetch<{ data: { energyTariffs: any[] } }>("/reference/bootstrap")
       .then((res) => {
-        setEvModels(res.data.evModels || []);
-        setIcePresets(res.data.icePresets || []);
-        const bbmList = (res.data.energyTariffs || []).filter((t: any) => t.category === "BBM");
-        setFuelTariffs(bbmList);
+        const allTariffs = res.data.energyTariffs || [];
+        const bbmList = allTariffs.filter((t: any) => t.category === "BBM");
         if (bbmList.length > 0) {
-          const pertalite = bbmList.find((t: any) => t.code === "BBM_PERTALITE_RON90") || bbmList[0];
+          setFuelTariffs(bbmList);
+          const pertalite =
+            bbmList.find((t: any) => t.code === "BBM_PERTALITE_RON90") || bbmList[0];
           setFuelTypeCode(pertalite.code);
           setFuelPricePerLiter(String(pertalite.pricePerUnit));
         }
+        const pln =
+          allTariffs.find((t: any) => t.code === "PLN_R1_1300_2200VA") ||
+          allTariffs.find((t: any) => t.category === "PLN_HOME");
+        const spklu = allTariffs.find((t: any) => t.category === "SPKLU");
+        if (pln) setHomeTariffPerKwh(String(pln.pricePerUnit));
+        if (spklu) setSpkluTariffPerKwh(String(spklu.pricePerUnit));
       })
       .catch(() => {});
   }, []);
 
   const runCalc = async (override?: Record<string, any>) => {
     setErrorMsg(null);
-    setLoading(true);
-    try {
-      const payload = {
-        dailyDistanceKm: Number(dailyDistanceKm),
-        iceKmPerLiter: Number(iceKmPerLiter),
-        fuelPricePerLiter: Number(fuelPricePerLiter),
-        evConsumptionKwh100km: Number(evConsumptionKwh100km),
-        homeTariffPerKwh: Number(homeTariffPerKwh),
-        spkluTariffPerKwh: Number(spkluTariffPerKwh),
-        homeChargingPercentage: Number(homeChargingPercentage),
 
     const getVal = (testId: string, fallback: string) => {
       if (typeof document === "undefined") return fallback;
@@ -70,19 +68,27 @@ export default function ComparisonCalculatorPage() {
     );
     const rawBbmPrice = getVal(
       "bbm-price-input",
-      override?.fuelPricePerLiter !== undefined ? String(override.fuelPricePerLiter) : fuelPricePerLiter
+      override?.fuelPricePerLiter !== undefined
+        ? String(override.fuelPricePerLiter)
+        : fuelPricePerLiter
     );
     const rawEvCons = getVal(
       "ev-consumption-input",
-      override?.evConsumptionKwh100km !== undefined ? String(override.evConsumptionKwh100km) : evConsumptionKwh100km
+      override?.evConsumptionKwh100km !== undefined
+        ? String(override.evConsumptionKwh100km)
+        : evConsumptionKwh100km
     );
     const rawHomeTariff = getVal(
       "home-tariff-input",
-      override?.homeTariffPerKwh !== undefined ? String(override.homeTariffPerKwh) : homeTariffPerKwh
+      override?.homeTariffPerKwh !== undefined
+        ? String(override.homeTariffPerKwh)
+        : homeTariffPerKwh
     );
     const rawHomeShare = getVal(
       "home-charging-share-input",
-      override?.homeChargingPercentage !== undefined ? String(override.homeChargingPercentage) : homeChargingPercentage
+      override?.homeChargingPercentage !== undefined
+        ? String(override.homeChargingPercentage)
+        : homeChargingPercentage
     );
 
     if (rawDist.trim() === "") {
@@ -160,10 +166,9 @@ export default function ComparisonCalculatorPage() {
       });
       setResult(res.data);
     } catch (err) {
+      // ponytail: only surface backend validation errors; offline backend falls back to real-time local calc
       if (err instanceof ApiHttpError) {
         setErrorMsg(err.message);
-      } else {
-        setErrorMsg("Gagal menghitung perbandingan biaya operasional.");
       }
     } finally {
       setLoading(false);
@@ -175,17 +180,17 @@ export default function ComparisonCalculatorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const bbmMonthly = result?.bbmMonthlyCost || 400000;
-  const evMonthly = result?.evMonthlyCost || 92039;
-  const diffMonthly = result?.costDifferenceMonthly || (bbmMonthly - evMonthly);
-  const diffAnnual = result?.costDifferenceAnnual || diffMonthly * 12;
-  const pct = result?.percentageDifference || (bbmMonthly > 0 ? Math.round((diffMonthly / bbmMonthly) * 100) : 77);
-  const distNum = Number(dailyDistanceKm) || 60;
-  const bbmEffNum = Number(iceKmPerLiter) || 12;
-  const bbmPriceNum = Number(fuelPricePerLiter) || 10000;
-  const evConsNum = Number(evConsumptionKwh100km) || 15;
-  const homeTariffNum = Number(homeTariffPerKwh) || 1444.7;
-  const homeShareNum = Number(homeChargingPercentage || "100") / 100;
+  const DAYS_PER_MONTH = 30;
+  const distNum = Number(dailyDistanceKm) > 0 ? Number(dailyDistanceKm) : 60;
+  const bbmEffNum = Number(iceKmPerLiter) > 0 ? Number(iceKmPerLiter) : 12;
+  const bbmPriceNum = Number(fuelPricePerLiter) > 0 ? Number(fuelPricePerLiter) : 10000;
+  const evConsNum = Number(evConsumptionKwh100km) > 0 ? Number(evConsumptionKwh100km) : 15;
+  const homeTariffNum = Number(homeTariffPerKwh) > 0 ? Number(homeTariffPerKwh) : 1444.7;
+  const parsedShare = Number(homeChargingPercentage);
+  const homeShareNum =
+    Number.isFinite(parsedShare) && homeChargingPercentage.trim() !== ""
+      ? Math.min(100, Math.max(0, parsedShare)) / 100
+      : 1;
   const spkluTariffNum = Number(spkluTariffPerKwh || "2466");
 
   const blendedTariff =
@@ -193,13 +198,42 @@ export default function ComparisonCalculatorPage() {
       ? homeTariffNum
       : homeTariffNum * homeShareNum + spkluTariffNum * (1 - homeShareNum);
 
-  const bbmMonthly = Math.round(((distNum * 30) / bbmEffNum) * bbmPriceNum);
-  const evMonthly = Math.round(((distNum * 30 * evConsNum) / 100) * blendedTariff);
+  const monthlyDistanceKm = distNum * DAYS_PER_MONTH;
+  const annualDistanceKm = distNum * 365;
+  const homeSharePct = Math.round(homeShareNum * 100);
+  const spkluSharePct = 100 - homeSharePct;
+  const bbmEffDecimals = bbmEffNum % 1 === 0 ? 0 : 1;
+  const formattedBbmEff = formatNumberId(bbmEffNum, bbmEffDecimals);
+  const formattedMonthlyDist = formatNumberId(monthlyDistanceKm, 0);
+
+  const bbmDailyLiters = distNum / bbmEffNum;
+  const bbmMonthlyLiters = monthlyDistanceKm / bbmEffNum;
+  const bbmDailyCost = Math.round(bbmDailyLiters * bbmPriceNum);
+  const bbmMonthly = Math.round(bbmMonthlyLiters * bbmPriceNum);
+  const bbmAnnualCost = Math.round((annualDistanceKm / bbmEffNum) * bbmPriceNum);
+  const bbmCostPerKm =
+    monthlyDistanceKm > 0 ? Math.round(bbmMonthly / monthlyDistanceKm) : 0;
+
+  const evDailyKwh = (distNum * evConsNum) / 100;
+  const evMonthlyKwh = (monthlyDistanceKm * evConsNum) / 100;
+  const evHomeMonthlyKwh = evMonthlyKwh * homeShareNum;
+  const evSpkluMonthlyKwh = evMonthlyKwh * (1 - homeShareNum);
+  const evDailyCost = Math.round(evDailyKwh * blendedTariff);
+  const evMonthly = Math.round(evMonthlyKwh * blendedTariff);
+  const evAnnualCost = Math.round(((annualDistanceKm * evConsNum) / 100) * blendedTariff);
+  const evCostPerKm =
+    monthlyDistanceKm > 0 ? Math.round(evMonthly / monthlyDistanceKm) : 0;
+
+  const diffDaily = bbmDailyCost - evDailyCost;
   const diffMonthly = bbmMonthly - evMonthly;
   const diffAnnual = diffMonthly * 12;
-  const pct = bbmMonthly > 0 ? Math.round((diffMonthly / bbmMonthly) * 100) : 74;
+  const diffCostPerKm = bbmCostPerKm - evCostPerKm;
+  const pct = bbmMonthly > 0 ? Math.round((diffMonthly / bbmMonthly) * 100) : 0;
 
-  // Estimasi payback (asumsi selisih harga motor EV Rp 13,7 jt)
+  const maxBarCost = Math.max(bbmMonthly, evMonthly, 1);
+  const bbmBarHeightPx = Math.max(24, Math.round((bbmMonthly / maxBarCost) * 128));
+  const evBarHeightPx = Math.max(24, Math.round((evMonthly / maxBarCost) * 128));
+
   const paybackMonths = diffMonthly > 0 ? Math.round(13700000 / diffMonthly) : 36;
   const paybackYears = Math.floor(paybackMonths / 12);
   const paybackRemMonths = paybackMonths % 12;
@@ -207,7 +241,6 @@ export default function ComparisonCalculatorPage() {
   return (
     <AppShell>
       <div className="max-w-[1180px]">
-        {/* Header */}
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
             Komparasi Biaya BBM vs Listrik
@@ -218,8 +251,10 @@ export default function ComparisonCalculatorPage() {
         </div>
 
         {errorMsg && (
-          <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700">
-          <div data-testid="validation-message" className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700">
+          <div
+            data-testid="validation-message"
+            className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700"
+          >
             {errorMsg}
           </div>
         )}
@@ -249,15 +284,15 @@ export default function ComparisonCalculatorPage() {
                 min="5"
                 max="300"
                 step="5"
-                value={dailyDistanceKm}
-                onChange={(e) => {
-                  setDailyDistanceKm(e.target.value);
                 value={Number(dailyDistanceKm) || 60}
                 onChange={(e) => {
                   setDailyDistanceKm(e.target.value);
-                  const el = typeof document !== "undefined"
-                    ? (document.querySelector('[data-testid="distance-input"]') as HTMLInputElement | null)
-                    : null;
+                  const el =
+                    typeof document !== "undefined"
+                      ? (document.querySelector(
+                          '[data-testid="distance-input"]'
+                        ) as HTMLInputElement | null)
+                      : null;
                   if (el) el.value = e.target.value;
                   runCalc({ dailyDistanceKm: Number(e.target.value) });
                 }}
@@ -266,10 +301,6 @@ export default function ComparisonCalculatorPage() {
               <div className="mt-1.5 flex items-center gap-2">
                 <input
                   type="number"
-                  value={dailyDistanceKm}
-                  onChange={(e) => {
-                    setDailyDistanceKm(e.target.value);
-                    runCalc({ dailyDistanceKm: Number(e.target.value) });
                   data-testid="distance-input"
                   defaultValue="60"
                   onChange={(e) => {
@@ -281,14 +312,14 @@ export default function ComparisonCalculatorPage() {
               </div>
             </div>
 
-            {/* Konsumsi BBM */}
+            {/* Efisiensi Kendaraan BBM */}
             <div className="mt-5">
-              <div className="mb-1.5 flex items-center justify-between">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label className="text-xs font-bold text-slate-800">
-                  Konsumsi BBM
+                  Efisiensi kendaraan BBM (km/liter)
                 </label>
-                <span className="num text-xs font-bold text-[#2563EB]">
-                  {iceKmPerLiter} km/l
+                <span className="num shrink-0 text-xs font-bold text-[#2563EB]">
+                  {formattedBbmEff} km/l
                 </span>
               </div>
               <input
@@ -296,15 +327,15 @@ export default function ComparisonCalculatorPage() {
                 min="10"
                 max="75"
                 step="1"
-                value={iceKmPerLiter}
-                onChange={(e) => {
-                  setIceKmPerLiter(e.target.value);
                 value={Number(iceKmPerLiter) || 45}
                 onChange={(e) => {
                   setIceKmPerLiter(e.target.value);
-                  const el = typeof document !== "undefined"
-                    ? (document.querySelector('[data-testid="bbm-efficiency-input"]') as HTMLInputElement | null)
-                    : null;
+                  const el =
+                    typeof document !== "undefined"
+                      ? (document.querySelector(
+                          '[data-testid="bbm-efficiency-input"]'
+                        ) as HTMLInputElement | null)
+                      : null;
                   if (el) el.value = e.target.value;
                   runCalc({ iceKmPerLiter: Number(e.target.value) });
                 }}
@@ -322,13 +353,15 @@ export default function ComparisonCalculatorPage() {
                 />
                 <span className="text-[11px] text-slate-400">km / liter</span>
               </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                {formattedBbmEff} km/liter berarti kendaraan menempuh {formattedBbmEff} km dengan 1 liter BBM.
+              </p>
             </div>
 
-            {/* Jenis BBM */}
+            {/* Jenis BBM & Tarif */}
             <div className="mt-5">
               <div className="mb-1.5 flex items-center justify-between">
                 <label htmlFor="comp-fuel-type" className="text-xs font-bold text-slate-800">
-                  Jenis BBM
                   Jenis BBM &amp; Tarif
                 </label>
                 <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
@@ -348,10 +381,6 @@ export default function ComparisonCalculatorPage() {
                   const t = fuelTariffs.find((item) => item.code === code);
                   if (t) {
                     setFuelPricePerLiter(String(t.pricePerUnit));
-                    const el = typeof document !== "undefined"
-                      ? (document.querySelector('[data-testid="bbm-price-input"]') as HTMLInputElement | null)
-                      : null;
-                    if (el) el.value = String(t.pricePerUnit);
                     runCalc({ fuelPricePerLiter: t.pricePerUnit });
                   }
                 }}
@@ -368,18 +397,6 @@ export default function ComparisonCalculatorPage() {
                 <span className="num font-bold text-slate-900">
                   {formatRupiah(Number(fuelPricePerLiter))} / liter
                 </span>
-              <div className="mt-2 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Rp</span>
-                <input
-                  type="number"
-                  data-testid="bbm-price-input"
-                  defaultValue="10000"
-                  onChange={(e) => {
-                    setFuelPricePerLiter(e.target.value);
-                  }}
-                  className="h-8 w-28 rounded-lg border border-slate-200 px-2 text-xs num focus:border-[#2563EB] focus:outline-none"
-                />
-                <span className="text-[11px] text-slate-400">/ liter</span>
               </div>
             </div>
 
@@ -398,15 +415,15 @@ export default function ComparisonCalculatorPage() {
                 min="1"
                 max="25"
                 step="0.1"
-                value={evConsumptionKwh100km}
-                onChange={(e) => {
-                  setEvConsumptionKwh100km(e.target.value);
                 value={Number(evConsumptionKwh100km) || 3.2}
                 onChange={(e) => {
                   setEvConsumptionKwh100km(e.target.value);
-                  const el = typeof document !== "undefined"
-                    ? (document.querySelector('[data-testid="ev-consumption-input"]') as HTMLInputElement | null)
-                    : null;
+                  const el =
+                    typeof document !== "undefined"
+                      ? (document.querySelector(
+                          '[data-testid="ev-consumption-input"]'
+                        ) as HTMLInputElement | null)
+                      : null;
                   if (el) el.value = e.target.value;
                   runCalc({ evConsumptionKwh100km: Number(e.target.value) });
                 }}
@@ -434,7 +451,7 @@ export default function ComparisonCalculatorPage() {
                   Porsi Charging Rumah
                 </label>
                 <span className="num text-xs font-bold text-[#2563EB]">
-                  {homeChargingPercentage}%
+                  {homeSharePct}%
                 </span>
               </div>
               <input
@@ -442,61 +459,30 @@ export default function ComparisonCalculatorPage() {
                 min="0"
                 max="100"
                 step="5"
-                value={homeChargingPercentage}
-                onChange={(e) => {
-                  setHomeChargingPercentage(e.target.value);
                 value={Number(homeChargingPercentage) || 85}
                 onChange={(e) => {
                   setHomeChargingPercentage(e.target.value);
-                  const el = typeof document !== "undefined"
-                    ? (document.querySelector('[data-testid="home-charging-share-input"]') as HTMLInputElement | null)
-                    : null;
-                  if (el) el.value = e.target.value;
                   runCalc({ homeChargingPercentage: Number(e.target.value) });
                 }}
                 className="h-2 w-full cursor-pointer accent-[#2563EB]"
               />
-              <p className="mt-1 text-[11px] text-slate-400">
-              <div className="mt-1.5 flex items-center gap-2">
-                <input
-                  type="number"
-                  data-testid="home-charging-share-input"
-                  defaultValue="85"
-                  onChange={(e) => {
-                    setHomeChargingPercentage(e.target.value);
-                  }}
-                  className="h-8 w-20 rounded-lg border border-slate-200 px-2 text-xs num focus:border-[#2563EB] focus:outline-none"
-                />
-                <span className="text-[11px] text-slate-400">% di rumah</span>
-              </div>
-
-              <div className="mt-3">
-                <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                  Tarif Listrik PLN (Rumah)
-                </label>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-500">Rp</span>
-                  <input
-                    type="number"
-                    step="0.1"
-                    data-testid="home-tariff-input"
-                    defaultValue="1444.7"
-                    onChange={(e) => {
-                      setHomeTariffPerKwh(e.target.value);
-                    }}
-                    className="h-8 w-28 rounded-lg border border-slate-200 px-2 text-xs num focus:border-[#2563EB] focus:outline-none"
-                  />
-                  <span className="text-[11px] text-slate-400">/ kWh</span>
+              <div className="mt-2 space-y-1 rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-600">
+                <div className="flex items-center justify-between">
+                  <span>Charging rumah ({homeSharePct}%):</span>
+                  <span className="num font-semibold text-slate-800">
+                    PLN {formatRupiah(Number(homeTariffPerKwh))}/kWh
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Charging SPKLU ({spkluSharePct}%):</span>
+                  <span className="num font-semibold text-slate-800">
+                    {formatRupiah(Number(spkluTariffPerKwh))}/kWh
+                  </span>
                 </div>
               </div>
-
-              <p className="mt-2 text-[11px] text-slate-400">
-                PLN {formatRupiah(Number(homeTariffPerKwh))}/kWh · SPKLU {formatRupiah(Number(spkluTariffPerKwh))}/kWh
-              </p>
             </div>
 
             <button
-              type="submit"
               type="button"
               onClick={() => runCalc()}
               data-testid="calculate-button"
@@ -508,88 +494,113 @@ export default function ComparisonCalculatorPage() {
 
           {/* Panel Kanan: Kartu Metrik + Grafik Vertikal + Tabel Rincian */}
           <div className="space-y-6">
-            {/* Top 3 Metric Cards */}
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <span className="text-xs text-slate-500">Biaya BBM / bulan</span>
-                <p className="mt-1.5 num font-heading text-2xl font-extrabold text-slate-900">
-                <p data-testid="bbm-monthly-cost" className="mt-1.5 num font-heading text-2xl font-extrabold text-slate-900">
+                <p
+                  data-testid="bbm-monthly-cost"
+                  className="mt-1.5 num font-heading text-2xl font-extrabold text-slate-900"
+                >
                   {formatRupiah(bbmMonthly)}
                 </p>
-                <span className="mt-1 block text-xs text-slate-400">
-                  {formatNumberId(result?.bbmMonthlyLiters || 40, 1)} liter · {formatRupiah(result?.bbmCostPerKm || 222)}/km
+                <span className="mt-1.5 block text-xs leading-relaxed text-slate-500">
+                  {formatNumberId(bbmMonthlyLiters, 1)} liter untuk menempuh{" "}
+                  {formattedMonthlyDist} km/bulan.
                 </span>
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <span className="text-xs text-slate-500">Biaya Listrik / bulan</span>
-                <p className="mt-1.5 num font-heading text-2xl font-extrabold text-[#2563EB]">
-                <p data-testid="ev-monthly-cost" className="mt-1.5 num font-heading text-2xl font-extrabold text-[#2563EB]">
+                <p
+                  data-testid="ev-monthly-cost"
+                  className="mt-1.5 num font-heading text-2xl font-extrabold text-[#2563EB]"
+                >
                   {formatRupiah(evMonthly)}
                 </p>
-                <span className="mt-1 block text-xs text-slate-400">
-                  {formatNumberId(result?.evMonthlyKwh || 57.6, 1)} kWh · {formatRupiah(result?.evCostPerKm || 51)}/km
+                <span className="mt-1.5 block text-xs leading-relaxed text-slate-500">
+                  {formatNumberId(evMonthlyKwh, 1)} kWh untuk menempuh jarak yang sama:{" "}
+                  {formattedMonthlyDist} km/bulan.
+                </span>
+                <span className="mt-1 block text-[11px] text-slate-400">
+                  Rumah {homeSharePct}% ({formatNumberId(evHomeMonthlyKwh, 1)} kWh) · SPKLU{" "}
+                  {spkluSharePct}% ({formatNumberId(evSpkluMonthlyKwh, 1)} kWh)
                 </span>
               </div>
 
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-emerald-800">Hemat Bulanan</span>
-                  <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                  <span className="text-xs font-semibold text-emerald-800">
+                    Hemat Bulanan
+                  </span>
+                  <span
+                    data-testid="savings-percentage"
+                    className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800"
+                  >
                     {pct}%
                   </span>
                 </div>
-                <p className="mt-1.5 num font-heading text-2xl font-extrabold text-[#059669]">
-                  <span data-testid="savings-percentage" className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                    {pct}%
-                  </span>
-                </div>
-                <p data-testid="monthly-savings" className="mt-1.5 num font-heading text-2xl font-extrabold text-[#059669]">
+                <p
+                  data-testid="monthly-savings"
+                  className="mt-1.5 num font-heading text-2xl font-extrabold text-[#059669]"
+                >
                   {formatRupiah(diffMonthly)}
                 </p>
-                <span className="mt-1 block text-xs text-emerald-700">
+                <span className="mt-1.5 block text-xs leading-relaxed text-emerald-800">
+                  Dibandingkan pada jarak {formattedMonthlyDist} km/bulan.
+                </span>
+                <span className="mt-0.5 block text-[11px] text-emerald-700">
                   Hemat {formatRupiah(diffAnnual)} per tahun
                 </span>
               </div>
             </div>
 
-            {/* Perbandingan Batang Vertikal Sesuai Figma F01 & F07 */}
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-heading text-base font-bold text-slate-900">
-                    Perbandingan Pengeluaran Bulanan
+                    Total biaya bulanan untuk jarak {formattedMonthlyDist} km
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Estimasi biaya energi murni untuk jarak {dailyDistanceKm} km/hari ({(Number(dailyDistanceKm) * 30).toLocaleString("id-ID")} km/bulan)
+                    Berdasarkan jarak tempuh {formatNumberId(distNum, 0)} km/hari ×{" "}
+                    {DAYS_PER_MONTH} hari/bulan
                   </p>
                 </div>
                 <div className="text-right">
                   <span className="text-[11px] text-slate-400">Estimasi Balik Modal</span>
                   <p className="font-heading text-sm font-extrabold text-slate-900">
-                    {paybackYears > 0 ? `${paybackYears} th ${paybackRemMonths} bln` : `${paybackMonths} bulan`}
+                    {paybackYears > 0
+                      ? `${paybackYears} th ${paybackRemMonths} bln`
+                      : `${paybackMonths} bulan`}
                   </p>
                 </div>
               </div>
 
               <div className="mt-8 flex items-end justify-center gap-14 pb-4">
-                {/* Bar BBM */}
                 <div className="flex w-44 flex-col items-center">
                   <span className="num mb-2 text-xs font-bold text-slate-900">
                     {formatRupiah(bbmMonthly)}
                   </span>
-                  <div className="h-32 w-full rounded-2xl bg-[#94A3B8]" />
+                  <div className="flex h-32 w-full items-end">
+                    <div
+                      style={{ height: `${bbmBarHeightPx}px` }}
+                      className="w-full rounded-2xl bg-[#94A3B8] transition-all duration-200"
+                    />
+                  </div>
                   <span className="mt-2 text-center text-xs font-semibold text-slate-500">
                     BBM (Konvensional)
                   </span>
                 </div>
 
-                {/* Bar EV */}
                 <div className="flex w-44 flex-col items-center">
                   <span className="num mb-2 text-xs font-bold text-[#2563EB]">
                     {formatRupiah(evMonthly)}
                   </span>
-                  <div className="h-10 w-full rounded-2xl bg-[#2563EB]" />
+                  <div className="flex h-32 w-full items-end">
+                    <div
+                      style={{ height: `${evBarHeightPx}px` }}
+                      className="w-full rounded-2xl bg-[#2563EB] transition-all duration-200"
+                    />
+                  </div>
                   <span className="mt-2 text-center text-xs font-semibold text-[#2563EB]">
                     Listrik (EV)
                   </span>
@@ -597,7 +608,6 @@ export default function ComparisonCalculatorPage() {
               </div>
             </div>
 
-            {/* Tabel Rincian */}
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
               <h3 className="font-heading text-base font-bold text-slate-900">
                 Rincian Parameter &amp; Perbandingan
@@ -608,35 +618,65 @@ export default function ComparisonCalculatorPage() {
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-400">
                       <th className="pb-2 font-semibold">Periode / Metrik</th>
-                      <th className="pb-2 font-semibold text-slate-700">Kendaraan BBM</th>
-                      <th className="pb-2 font-semibold text-[#2563EB]">Kendaraan Listrik (EV)</th>
-                      <th className="pb-2 font-semibold text-emerald-700">Penghematan</th>
+                      <th className="pb-2 font-semibold text-slate-700">
+                        Kendaraan BBM
+                      </th>
+                      <th className="pb-2 font-semibold text-[#2563EB]">
+                        Kendaraan Listrik (EV)
+                      </th>
+                      <th className="pb-2 font-semibold text-emerald-700">
+                        Penghematan
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     <tr>
-                      <td className="py-2.5 font-medium">Harian ({dailyDistanceKm} km)</td>
-                      <td className="num py-2.5">{formatRupiah(result?.bbmDailyCost)}</td>
-                      <td className="num py-2.5 text-[#2563EB]">{formatRupiah(result?.evDailyCost)}</td>
-                      <td className="num py-2.5 font-bold text-emerald-700">{formatRupiah(result?.costDifferenceDaily)}</td>
+                      <td className="py-2.5 font-medium">
+                        Harian ({distNum} km)
+                      </td>
+                      <td className="num py-2.5">
+                        {formatRupiah(bbmDailyCost)}
+                      </td>
+                      <td className="num py-2.5 text-[#2563EB]">
+                        {formatRupiah(evDailyCost)}
+                      </td>
+                      <td className="num py-2.5 font-bold text-emerald-700">
+                        {formatRupiah(diffDaily)}
+                      </td>
                     </tr>
                     <tr>
                       <td className="py-2.5 font-medium">Bulanan (30 hari)</td>
                       <td className="num py-2.5">{formatRupiah(bbmMonthly)}</td>
-                      <td className="num py-2.5 text-[#2563EB]">{formatRupiah(evMonthly)}</td>
-                      <td className="num py-2.5 font-bold text-emerald-700">{formatRupiah(diffMonthly)} ({pct}%)</td>
+                      <td className="num py-2.5 text-[#2563EB]">
+                        {formatRupiah(evMonthly)}
+                      </td>
+                      <td className="num py-2.5 font-bold text-emerald-700">
+                        {formatRupiah(diffMonthly)} ({pct}%)
+                      </td>
                     </tr>
                     <tr>
                       <td className="py-2.5 font-medium">Tahunan (365 hari)</td>
-                      <td className="num py-2.5">{formatRupiah(result?.bbmAnnualCost)}</td>
-                      <td className="num py-2.5 text-[#2563EB]">{formatRupiah(result?.evAnnualCost)}</td>
-                      <td className="num py-2.5 font-bold text-emerald-700">{formatRupiah(diffAnnual)}</td>
+                      <td className="num py-2.5">
+                        {formatRupiah(bbmAnnualCost)}
+                      </td>
+                      <td className="num py-2.5 text-[#2563EB]">
+                        {formatRupiah(evAnnualCost)}
+                      </td>
+                      <td className="num py-2.5 font-bold text-emerald-700">
+                        {formatRupiah(diffAnnual)}
+                      </td>
                     </tr>
                     <tr>
-                      <td className="py-2.5 font-medium">Biaya per Kilometer</td>
-                      <td className="num py-2.5">{formatRupiah(result?.bbmCostPerKm)} / km</td>
-                      <td className="num py-2.5 text-[#2563EB]">{formatRupiah(result?.evCostPerKm)} / km</td>
-                      <td className="num py-2.5 font-bold text-emerald-700">{formatRupiah((result?.bbmCostPerKm || 0) - (result?.evCostPerKm || 0))} / km</td>
+                      <td className="py-2.5 font-medium">Biaya energi per km</td>
+                      <td className="num py-2.5">
+                        {formatRupiah(bbmCostPerKm)} / km
+                      </td>
+                      <td className="num py-2.5 text-[#2563EB]">
+                        {formatRupiah(evCostPerKm)} / km
+                      </td>
+                      <td className="num py-2.5 font-bold text-emerald-700">
+                        {formatRupiah(diffCostPerKm)} / km
+                      </td>
                     </tr>
                   </tbody>
                 </table>

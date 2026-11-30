@@ -29,8 +29,9 @@ export default function EvCatalogFilterPage() {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("Semua");
   const [maxPriceMillion, setMaxPriceMillion] = useState("900");
-  const [minBattery, setMinBattery] = useState("0");
+  const [batteryRange, setBatteryRange] = useState("");
   const [minRange, setMinRange] = useState("0");
+  const [sort, setSort] = useState("");
 
   // State untuk perbandingan berdampingan (Figma F08)
   const [compareUnitAId, setCompareUnitAId] = useState<string>("ev-polytron-fox-r");
@@ -46,8 +47,14 @@ export default function EvCatalogFilterPage() {
       if (Number(maxPriceMillion) < 900) {
         params.set("maxPrice", String(Number(maxPriceMillion) * 1000000));
       }
-      if (Number(minBattery) > 0) params.set("minBattery", minBattery);
+      // ponytail: unified PBI4 battery range & sort filters
+      if (batteryRange) {
+        const [minB, maxB] = batteryRange.split("-");
+        if (minB) params.set("minBattery", minB);
+        if (maxB) params.set("maxBattery", maxB);
+      }
       if (Number(minRange) > 0) params.set("minRange", minRange);
+      if (sort) params.set("sort", sort);
 
       const res = await apiFetch<{ data: EvModel[] }>(`/ev-models?${params.toString()}`);
       setModels(res.data || []);
@@ -56,7 +63,7 @@ export default function EvCatalogFilterPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, category, maxPriceMillion, minBattery, minRange]);
+  }, [q, category, maxPriceMillion, batteryRange, minRange, sort]);
 
   useEffect(() => {
     fetchFiltered();
@@ -66,8 +73,9 @@ export default function EvCatalogFilterPage() {
     setQ("");
     setCategory("Semua");
     setMaxPriceMillion("900");
-    setMinBattery("0");
+    setBatteryRange("");
     setMinRange("0");
+    setSort("");
   };
 
   // Objek model untuk perbandingan Figma F08
@@ -161,6 +169,63 @@ export default function EvCatalogFilterPage() {
               >
                 Reset Filter
               </button>
+            </div>
+          </div>
+
+          {/* Baris Filter Tambahan (Integrasi PBI4: Kapasitas Baterai, Jarak Tempuh, Urutan) */}
+          <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="catalog-battery-select" className="mb-1 block text-xs font-bold text-slate-800">
+                Kapasitas Baterai
+              </label>
+              <select
+                id="catalog-battery-select"
+                data-testid="catalog-battery-select"
+                value={batteryRange}
+                onChange={(e) => setBatteryRange(e.target.value)}
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
+              >
+                <option value="">Semua Kapasitas</option>
+                <option value="0-5">Kurang dari 5 kWh</option>
+                <option value="5-40">5 – 40 kWh</option>
+                <option value="40-">40 kWh ke atas</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="catalog-range-select" className="mb-1 block text-xs font-bold text-slate-800">
+                Jarak Tempuh Minimum
+              </label>
+              <select
+                id="catalog-range-select"
+                data-testid="catalog-range-select"
+                value={minRange}
+                onChange={(e) => setMinRange(e.target.value)}
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
+              >
+                <option value="0">Semua Jarak</option>
+                <option value="100">100 km ke atas</option>
+                <option value="200">200 km ke atas</option>
+                <option value="300">300 km ke atas</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="catalog-sort-select" className="mb-1 block text-xs font-bold text-slate-800">
+                Urutkan
+              </label>
+              <select
+                id="catalog-sort-select"
+                data-testid="catalog-sort-select"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
+              >
+                <option value="">Default Katalog</option>
+                <option value="price_asc">Harga Terendah</option>
+                <option value="price_desc">Harga Tertinggi</option>
+                <option value="range_desc">Jarak Tempuh Terjauh</option>
+              </select>
             </div>
           </div>
         </div>

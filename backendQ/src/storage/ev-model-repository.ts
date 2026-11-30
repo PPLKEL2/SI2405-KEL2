@@ -294,7 +294,9 @@ export interface EvModelFilterOptions {
   category?: string;
   maxPrice?: number;
   minBattery?: number;
+  maxBattery?: number;
   minRange?: number;
+  sort?: string;
   activeOnly?: boolean;
 }
 
@@ -334,7 +336,7 @@ class EvModelRepository {
 
   public list(filters: EvModelFilterOptions = {}): EvModel[] {
     this.ensureInitialized();
-    return this.models.filter((item) => {
+    const filtered = this.models.filter((item) => {
       if (filters.activeOnly && !item.isActive) return false;
       if (
         filters.category &&
@@ -365,6 +367,14 @@ class EvModelRepository {
         return false;
       }
       if (
+        filters.maxBattery !== undefined &&
+        Number.isFinite(filters.maxBattery) &&
+        filters.maxBattery > 0 &&
+        item.batteryKwh > filters.maxBattery
+      ) {
+        return false;
+      }
+      if (
         filters.minRange !== undefined &&
         Number.isFinite(filters.minRange) &&
         filters.minRange > 0 &&
@@ -374,6 +384,11 @@ class EvModelRepository {
       }
       return true;
     });
+    // ponytail: inline PBI4 sort options
+    if (filters.sort === "price_asc") return [...filtered].sort((a, b) => a.otrPriceIdr - b.otrPriceIdr);
+    if (filters.sort === "price_desc") return [...filtered].sort((a, b) => b.otrPriceIdr - a.otrPriceIdr);
+    if (filters.sort === "range_desc") return [...filtered].sort((a, b) => b.wltpRangeKm - a.wltpRangeKm);
+    return filtered;
   }
 
   public getById(id: string): EvModel | undefined {
