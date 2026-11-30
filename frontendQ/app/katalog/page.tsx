@@ -22,15 +22,33 @@ interface EvModel {
   promoLabel?: string;
 }
 
+interface EvIncentive {
+  id: string;
+  code: string;
+  name: string;
+  category: "TAX" | "CUSTOMS" | "INCENTIVE" | "SUBSIDY";
+  vehicleType: "Motor" | "Mobil" | "Semua";
+  valueType: "PERCENTAGE" | "FIXED_AMOUNT";
+  value: number;
+  calculationBasis: string;
+  validFrom: string;
+  validTo: string | null;
+  isActive: boolean;
+  description?: string;
+}
+
 export default function EvCatalogFilterPage() {
   const [models, setModels] = useState<EvModel[]>([]);
   const [loading, setLoading] = useState(true);
+  const [incentives, setIncentives] = useState<EvIncentive[]>([]);
+  const [selectedIncentiveId, setSelectedIncentiveId] = useState<string>("AUTO");
 
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("Semua");
   const [maxPriceMillion, setMaxPriceMillion] = useState("900");
-  const [minBattery, setMinBattery] = useState("0");
+  const [batteryRange, setBatteryRange] = useState("");
   const [minRange, setMinRange] = useState("0");
+  const [sort, setSort] = useState("");
 
   // State untuk perbandingan berdampingan (Figma F08)
   const [compareUnitAId, setCompareUnitAId] = useState<string>("ev-polytron-fox-r");
@@ -46,8 +64,14 @@ export default function EvCatalogFilterPage() {
       if (Number(maxPriceMillion) < 900) {
         params.set("maxPrice", String(Number(maxPriceMillion) * 1000000));
       }
-      if (Number(minBattery) > 0) params.set("minBattery", minBattery);
+      // ponytail: unified PBI4 battery range & sort filters
+      if (batteryRange) {
+        const [minB, maxB] = batteryRange.split("-");
+        if (minB) params.set("minBattery", minB);
+        if (maxB) params.set("maxBattery", maxB);
+      }
       if (Number(minRange) > 0) params.set("minRange", minRange);
+      if (sort) params.set("sort", sort);
 
       const res = await apiFetch<{ data: EvModel[] }>(`/ev-models?${params.toString()}`);
       setModels(res.data || []);
@@ -56,18 +80,74 @@ export default function EvCatalogFilterPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, category, maxPriceMillion, minBattery, minRange]);
+  }, [q, category, maxPriceMillion, batteryRange, minRange, sort]);
 
   useEffect(() => {
     fetchFiltered();
   }, [fetchFiltered]);
 
+  useEffect(() => {
+    apiFetch<{ data: { evIncentives: EvIncentive[] } }>("/reference/bootstrap")
+      .then((res) => {
+        setIncentives(res?.data?.evIncentives || []);
+      })
+      .catch(() => {});
+  }, []);
+
+  function calculateNetPrice(model: EvModel) {
+    if (!model || selectedIncentiveId === "NONE") {
+      return {
+        originalPrice: model?.otrPriceIdr || 0,
+        discount: 0,
+        netPrice: model?.otrPriceIdr || 0,
+        appliedIncentive: null as EvIncentive | null,
+      };
+    }
+
+    let applied: EvIncentive | null = null;
+    if (selectedIncentiveId === "AUTO") {
+      applied =
+        incentives.find(
+          (i) => i.isActive && (i.vehicleType === model.category || i.vehicleType === "Semua")
+        ) || null;
+    } else {
+      const match = incentives.find((i) => i.id === selectedIncentiveId);
+      if (match && (match.vehicleType === model.category || match.vehicleType === "Semua")) {
+        applied = match;
+      }
+    }
+
+    if (!applied) {
+      return {
+        originalPrice: model.otrPriceIdr,
+        discount: 0,
+        netPrice: model.otrPriceIdr,
+        appliedIncentive: null as EvIncentive | null,
+      };
+    }
+
+    const discount =
+      applied.valueType === "FIXED_AMOUNT"
+        ? Math.min(model.otrPriceIdr, Number(applied.value))
+        : Math.round(model.otrPriceIdr * (Number(applied.value) / 100));
+
+    return {
+      originalPrice: model.otrPriceIdr,
+      discount,
+      netPrice: Math.max(0, model.otrPriceIdr - discount),
+      appliedIncentive: applied,
+    };
+  }
+
+  const selectedIncentiveObj = incentives.find((i) => i.id === selectedIncentiveId);
+
   const handleResetFilters = () => {
     setQ("");
     setCategory("Semua");
     setMaxPriceMillion("900");
-    setMinBattery("0");
+    setBatteryRange("");
     setMinRange("0");
+    setSort("");
   };
 
   // Objek model untuk perbandingan Figma F08
@@ -163,6 +243,128 @@ export default function EvCatalogFilterPage() {
               </button>
             </div>
           </div>
+
+          {/* Baris Filter Tambahan (Integrasi PBI4: Kapasitas Baterai, Jarak Tempuh, Urutan) */}
+          <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="catalog-battery-select" className="mb-1 block text-xs font-bold text-slate-800">
+                Kapasitas Baterai
+              </label>
+              <select
+                id="catalog-battery-select"
+                data-testid="catalog-battery-select"
+                value={batteryRange}
+                onChange={(e) => setBatteryRange(e.target.value)}
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
+              >
+                <option value="">Semua Kapasitas</option>
+                <option value="0-5">Kurang dari 5 kWh</option>
+                <option value="5-40">5 – 40 kWh</option>
+                <option value="40-">40 kWh ke atas</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="catalog-range-select" className="mb-1 block text-xs font-bold text-slate-800">
+                Jarak Tempuh Minimum
+              </label>
+              <select
+                id="catalog-range-select"
+                data-testid="catalog-range-select"
+                value={minRange}
+                onChange={(e) => setMinRange(e.target.value)}
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
+              >
+                <option value="0">Semua Jarak</option>
+                <option value="100">100 km ke atas</option>
+                <option value="200">200 km ke atas</option>
+                <option value="300">300 km ke atas</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="catalog-sort-select" className="mb-1 block text-xs font-bold text-slate-800">
+                Urutkan
+              </label>
+              <select
+                id="catalog-sort-select"
+                data-testid="catalog-sort-select"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
+              >
+                <option value="">Default Katalog</option>
+                <option value="price_asc">Harga Terendah</option>
+                <option value="price_desc">Harga Tertinggi</option>
+                <option value="range_desc">Jarak Tempuh Terjauh</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Baris Simulasi Insentif & Pajak EV (Integrasi PBI 68: Superadmin) */}
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-6 w-6 place-items-center rounded-lg bg-amber-500 text-white font-bold text-xs">
+                  %
+                </span>
+                <div>
+                  <h4 className="text-xs font-bold text-amber-950">
+                    Simulasi Insentif &amp; Subsidi EV Pemerintah
+                  </h4>
+                  <p className="text-[11px] text-amber-800">
+                    Pilih kebijakan fiskal resmi yang dikelola Superadmin untuk melihat potongan harga OTR dan pembebasan pajak.
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-md bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                PBI 68 Superadmin
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="catalog-incentive-select" className="mb-1 block text-xs font-bold text-slate-800">
+                  Pilih Kebijakan Insentif / Subsidi
+                </label>
+                <select
+                  id="catalog-incentive-select"
+                  data-testid="catalog-incentive-select"
+                  value={selectedIncentiveId}
+                  onChange={(e) => setSelectedIncentiveId(e.target.value)}
+                  className="h-9 w-full rounded-xl border border-amber-300 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#2563EB] focus:outline-none"
+                >
+                  <option value="AUTO">Otomatis Diterapkan (Semua Kebijakan Aktif)</option>
+                  {incentives.map((inc) => (
+                    <option key={inc.id} value={inc.id}>
+                      {inc.name} ({inc.vehicleType}) — {inc.valueType === "FIXED_AMOUNT" ? formatRupiah(inc.value) : `${inc.value}%`}
+                    </option>
+                  ))}
+                  <option value="NONE">Tanpa Insentif (Harga OTR Normal)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center">
+                {selectedIncentiveObj ? (
+                  <div className="w-full rounded-xl border border-amber-200 bg-white/90 p-2.5 text-[11px] text-amber-950">
+                    <span className="font-bold text-amber-900">{selectedIncentiveObj.name}: </span>
+                    <span className="text-amber-800">
+                      {selectedIncentiveObj.calculationBasis || selectedIncentiveObj.description || "Kebijakan insentif aktif"}
+                    </span>
+                  </div>
+                ) : selectedIncentiveId === "AUTO" ? (
+                  <div className="w-full rounded-xl border border-amber-200 bg-white/90 p-2.5 text-[11px] text-amber-950">
+                    <span className="font-bold text-amber-900">Kebijakan Otomatis Aktif: </span>
+                    <span>Subsidi Rp 7 jt untuk motor listrik &amp; Insentif PPN DTP 10% untuk mobil listrik diterapkan otomatis.</span>
+                  </div>
+                ) : (
+                  <div className="w-full rounded-xl border border-slate-200 bg-white/90 p-2.5 text-[11px] italic text-slate-500">
+                    Harga ditampilkan normal sesuai OTR tanpa subsidi pemerintah.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* SECTION: Detail EV & Komparasi Berdampingan (Figma F08) */}
@@ -213,9 +415,26 @@ export default function EvCatalogFilterPage() {
                       )}
                     </div>
                   </div>
-                  <p className="num font-heading text-xl font-extrabold text-[#2563EB]">
-                    Rp {(unitA.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
-                  </p>
+                  {(() => {
+                    const priceA = calculateNetPrice(unitA);
+                    return priceA.discount > 0 ? (
+                      <div className="text-right">
+                        <span className="text-[11px] text-slate-400 line-through">
+                          Rp {(unitA.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
+                        </span>
+                        <p className="num font-heading text-xl font-extrabold text-emerald-600">
+                          Rp {(priceA.netPrice / 1000000).toFixed(1).replace(".", ",")} jt
+                        </p>
+                        <span className="text-[10px] font-bold text-emerald-700">
+                          Hemat {formatRupiah(priceA.discount)}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="num font-heading text-xl font-extrabold text-[#2563EB]">
+                        Rp {(unitA.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
+                      </p>
+                    );
+                  })()}
                 </div>
 
                 <div className="mt-4">
@@ -262,9 +481,26 @@ export default function EvCatalogFilterPage() {
                       )}
                     </div>
                   </div>
-                  <p className="num font-heading text-xl font-extrabold text-[#2563EB]">
-                    Rp {(unitB.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
-                  </p>
+                  {(() => {
+                    const priceB = calculateNetPrice(unitB);
+                    return priceB.discount > 0 ? (
+                      <div className="text-right">
+                        <span className="text-[11px] text-slate-400 line-through">
+                          Rp {(unitB.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
+                        </span>
+                        <p className="num font-heading text-xl font-extrabold text-emerald-600">
+                          Rp {(priceB.netPrice / 1000000).toFixed(1).replace(".", ",")} jt
+                        </p>
+                        <span className="text-[10px] font-bold text-emerald-700">
+                          Hemat {formatRupiah(priceB.discount)}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="num font-heading text-xl font-extrabold text-[#2563EB]">
+                        Rp {(unitB.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
+                      </p>
+                    );
+                  })()}
                 </div>
 
                 <div className="mt-4">
@@ -422,9 +658,41 @@ export default function EvCatalogFilterPage() {
                     </span>
                   </div>
 
-                  <p className="mt-2 num font-heading text-xl font-extrabold text-slate-900">
-                    {formatRupiah(m.otrPriceIdr)}
-                  </p>
+                  {(() => {
+                    const priceInfo = calculateNetPrice(m);
+                    return priceInfo.discount > 0 ? (
+                      <div className="mt-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs text-slate-400 line-through">
+                            {formatRupiah(priceInfo.originalPrice)}
+                          </span>
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Hemat {formatRupiah(priceInfo.discount)}
+                          </span>
+                        </div>
+                        <p className="num font-heading text-xl font-extrabold text-emerald-600">
+                          {formatRupiah(priceInfo.netPrice)}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                          <span className="text-[10px] font-semibold text-emerald-700">
+                            ✓ {priceInfo.appliedIncentive?.name}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2">
+                        <p className="num font-heading text-xl font-extrabold text-slate-900">
+                          {formatRupiah(m.otrPriceIdr)}
+                        </p>
+                        <span className="text-[10px] text-slate-400">Harga OTR Normal</span>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="mt-1.5 flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Bebas Pajak PKB/BBN-KB 0%
+                  </div>
 
                   <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center text-xs">
                     <div>
