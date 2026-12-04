@@ -1,4 +1,6 @@
 import type {
+  BatteryFeasibilityInput,
+  BatteryFeasibilityResult,
   ComparisonInput,
   ComparisonResult,
   EvEnergyInput,
@@ -785,5 +787,102 @@ export function calculateHomeCharging(input: Partial<HomeChargingInput>): {
     },
   };
 }
+
+// PBI 20 (KEL2-174..178): Kalkulator Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV
+export function calculateBatteryFeasibility(input: Partial<BatteryFeasibilityInput>): {
+  ok: boolean;
+  data?: BatteryFeasibilityResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+
+  const evModelId = String(input.evModelId ?? "").trim();
+  if (!evModelId) {
+    errors.evModelId = "Kendaraan EV aktif dari katalog wajib dipilih.";
+  }
+
+  const rawTrip = input.tripDistanceKm;
+  const tripDistanceKm =
+    rawTrip !== undefined && String(rawTrip).trim() !== "" ? Number(rawTrip) : NaN;
+  if (!Number.isFinite(tripDistanceKm) || tripDistanceKm <= 0 || tripDistanceKm > 5000) {
+    errors.tripDistanceKm = "Jarak perjalanan wajib diisi angka lebih besar dari 0 km (maks. 5.000 km).";
+  }
+
+  const batteryKwh = Number(input.batteryKwh);
+  if (!Number.isFinite(batteryKwh) || batteryKwh <= 0) {
+    errors.batteryKwh = "Data kapasitas baterai kendaraan tidak tersedia atau tidak valid di katalog.";
+  }
+
+  const consumptionKwh100km = Number(input.consumptionKwh100km);
+  if (!Number.isFinite(consumptionKwh100km) || consumptionKwh100km <= 0) {
+    errors.consumptionKwh100km =
+      "Data konsumsi energi kendaraan tidak tersedia atau tidak valid di katalog.";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  const EPSILON = 1e-9;
+  const rawEnergyNeededKwh = (tripDistanceKm * consumptionKwh100km) / 100;
+  const rawEstimatedMaxRangeKm = (batteryKwh / consumptionKwh100km) * 100;
+  // ponytail: EPSILON guards IEEE-754 rounding so exact boundary (energy == battery) stays "Cukup"
+  const isSufficient = rawEnergyNeededKwh <= batteryKwh + EPSILON;
+
+  const rawRemainingBatteryKwh = isSufficient ? Math.max(0, batteryKwh - rawEnergyNeededKwh) : 0;
+  const rawRemainingRangeKm = isSufficient
+    ? Math.max(0, rawEstimatedMaxRangeKm - tripDistanceKm)
+    : 0;
+  const rawEnergyDeficitKwh = isSufficient ? 0 : Math.max(0, rawEnergyNeededKwh - batteryKwh);
+  const rawDistanceDeficitKm = isSufficient
+    ? 0
+    : Math.max(0, tripDistanceKm - rawEstimatedMaxRangeKm);
+
+  const batteryUsedPercentage = Number(((rawEnergyNeededKwh / batteryKwh) * 100).toFixed(1));
+  const estimatedRemainingPercentage = isSufficient
+    ? Number(((rawRemainingBatteryKwh / batteryKwh) * 100).toFixed(1))
+    : 0;
+
+  const energyNeededKwh = Number(rawEnergyNeededKwh.toFixed(3));
+  const estimatedMaxRangeKm = Number(rawEstimatedMaxRangeKm.toFixed(1));
+  const estimatedRemainingBatteryKwh = Number(rawRemainingBatteryKwh.toFixed(3));
+  const estimatedRemainingRangeKm = Number(rawRemainingRangeKm.toFixed(1));
+  const energyDeficitKwh = Number(rawEnergyDeficitKwh.toFixed(3));
+  const distanceDeficitKm = Number(rawDistanceDeficitKm.toFixed(1));
+
+  const status = isSufficient ? "CUKUP" : "TIDAK_CUKUP";
+  const statusLabel = isSufficient ? "Cukup" : "Tidak cukup";
+  const evModelName = input.evModelName || evModelId;
+
+  const explanation = isSufficient
+    ? `Dengan asumsi baterai penuh (100% / ${batteryKwh} kWh), kebutuhan energi sebesar ${energyNeededKwh} kWh untuk jarak ${tripDistanceKm} km masih dapat dipenuhi dengan estimasi sisa kapasitas ${estimatedRemainingBatteryKwh} kWh (${estimatedRemainingPercentage}%) dan estimasi sisa jarak tempuh ${estimatedRemainingRangeKm} km.`
+    : `Dengan asumsi baterai penuh (100% / ${batteryKwh} kWh), kebutuhan energi sebesar ${energyNeededKwh} kWh untuk jarak ${tripDistanceKm} km melampaui kapasitas baterai sebesar ${energyDeficitKwh} kWh (kurang estimasi jarak ${distanceDeficitKm} km). Perlu pengisian ulang di tengah perjalanan.`;
+
+  return {
+    ok: true,
+    data: {
+      evModelId,
+      evModelName,
+      evCategory: input.evCategory,
+      tripDistanceKm: Number(tripDistanceKm.toFixed(2)),
+      batteryKwh: Number(batteryKwh.toFixed(2)),
+      consumptionKwh100km: Number(consumptionKwh100km.toFixed(2)),
+      assumptionLabel: "Asumsi awal: kapasitas baterai penuh (100%). Nilai jarak tempuh dan sisa kapasitas bersifat estimasi.",
+      energyNeededKwh,
+      batteryUsedPercentage,
+      estimatedMaxRangeKm,
+      estimatedRemainingBatteryKwh,
+      estimatedRemainingPercentage,
+      estimatedRemainingRangeKm,
+      energyDeficitKwh,
+      distanceDeficitKm,
+      isSufficient,
+      status,
+      statusLabel,
+      explanation,
+    },
+  };
+}
+
 
 

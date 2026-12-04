@@ -449,4 +449,39 @@ export interface HomeChargingResult {
   estimatedChargingCostIdr: number;
 }
 
+// PBI 20 (KEL2-174..178): Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV
+export type BatteryFeasibilityStatus = "CUKUP" | "TIDAK_CUKUP";
+
+export interface BatteryFeasibilityInput {
+  evModelId: string;
+  tripDistanceKm: number;
+  evModelName?: string;
+  evCategory?: VehicleCategory;
+  batteryKwh: number;
+  consumptionKwh100km: number;
+}
+
+export interface BatteryFeasibilityResult {
+  evModelId: string;
+  evModelName: string;
+  evCategory?: VehicleCategory;
+  tripDistanceKm: number;
+  batteryKwh: number;
+  consumptionKwh100km: number;
+  assumptionLabel: string;
+  energyNeededKwh: number;
+  batteryUsedPercentage: number;
+  estimatedMaxRangeKm: number;
+  estimatedRemainingBatteryKwh: number;
+  estimatedRemainingPercentage: number;
+  estimatedRemainingRangeKm: number;
+  energyDeficitKwh: number;
+  distanceDeficitKm: number;
+  isSufficient: boolean;
+  status: BatteryFeasibilityStatus;
+  statusLabel: "Cukup" | "Tidak cukup";
+  explanation: string;
+}
+
+
 

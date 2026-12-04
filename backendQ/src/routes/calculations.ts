@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../auth/security.js";
 import {
+  calculateBatteryFeasibility,
   calculateComparison,
   calculateEvEnergy,
   calculateFuelCost,
@@ -180,5 +181,59 @@ calculationsRouter.post(
     });
   }
 );
+
+// PBI 20 (KEL2-174..178): Kalkulator Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV (Publik / Guest)
+calculationsRouter.post(
+  "/calculations/battery-feasibility",
+  (req: Request, res: Response) => {
+    const evModelId = String(req.body?.evModelId ?? "").trim();
+    if (!evModelId) {
+      res.status(400).json({
+        success: false,
+        error: "Kendaraan EV aktif dari katalog wajib dipilih.",
+        errors: { evModelId: "Kendaraan EV aktif dari katalog wajib dipilih." },
+      });
+      return;
+    }
+
+    const ev = evModelRepository.getById(evModelId);
+    if (!ev || !ev.isActive) {
+      res.status(404).json({
+        success: false,
+        error: "Kendaraan EV aktif tidak ditemukan di katalog.",
+        errors: { evModelId: "Kendaraan EV aktif tidak ditemukan di katalog." },
+      });
+      return;
+    }
+
+    const result = calculateBatteryFeasibility({
+      evModelId: ev.id,
+      evModelName: `${ev.brand} ${ev.modelName}`,
+      evCategory: ev.category,
+      batteryKwh: ev.batteryKwh,
+      consumptionKwh100km: ev.consumptionKwh100km,
+      tripDistanceKm: req.body?.tripDistanceKm,
+    });
+
+    if (!result.ok || !result.data) {
+      const firstErr =
+        Object.values(result.errors ?? {})[0] ||
+        "Parameter kecukupan baterai EV tidak valid.";
+      res.status(400).json({
+        success: false,
+        error: firstErr,
+        errors: result.errors,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: result.data,
+      timestamp: new Date().toISOString(),
+    });
+  }
+);
+
 
 
