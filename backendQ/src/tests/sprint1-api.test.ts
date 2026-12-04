@@ -224,7 +224,6 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.equal(resMitra.data.data.user.role, "MITRA");
     assert.equal(resMitra.data.data.user.passwordHash, undefined);
     assert.equal(resMitra.data.data.redirectTo, "/mitra/katalog");
-    assert.equal(resMitra.data.data.redirectTo, "/mitra");
     mitraCookie = extractCookieToken(resMitra.setCookie);
 
     const resSuper = await apiRequest("/auth/login", {
@@ -549,5 +548,125 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.ok(mitraRes.data.data.facilityBreakdown.length > 0);
     assert.equal(mitraRes.data.data.dailyLeads.length, 7);
     assert.ok(mitraRes.data.data.topRecommendedUnits.length >= 3);
+  });
+
+  test("PBI 17 (KEL2-81): Estimasi Penurunan Kapasitas Baterai EV menghitung proyeksi tahunan, memilih model degradasi, dan menyertakan keterangan estimasi", async () => {
+    // KEL2-160: Daftar model degradasi tersedia
+    const modelsRes = await apiRequest("/calculations/battery-degradation/models");
+    assert.equal(modelsRes.status, 200);
+    assert.equal(modelsRes.data.success, true);
+    assert.ok(modelsRes.data.data.length >= 4);
+
+    // KEL2-159, KEL2-161, KEL2-162, KEL2-163: Hitung proyeksi kapasitas baterai (40 kWh, LFP 1.5%/thn, 5 tahun)
+    const projRes = await apiRequest("/calculations/battery-degradation", {
+      method: "POST",
+      body: {
+        initialCapacityKwh: 40,
+        degradationModelId: "lfp_standard",
+        projectionYears: 5,
+        initialRangeKm: 400,
+      },
+    });
+    assert.equal(projRes.status, 200);
+    assert.equal(projRes.data.success, true);
+    assert.equal(projRes.data.data.initialCapacityKwh, 40);
+    assert.equal(projRes.data.data.projectionYears, 5);
+    assert.equal(projRes.data.data.annualDegradationRatePct, 1.5);
+    assert.equal(projRes.data.data.totalDegradationPercentage, 7.5);
+    assert.equal(projRes.data.data.projectedSohPercentage, 92.5);
+    assert.equal(projRes.data.data.projectedCapacityKwh, 37);
+    assert.equal(projRes.data.data.capacityLossKwh, 3);
+    assert.equal(projRes.data.data.projectedRangeKm, 370);
+    assert.equal(projRes.data.data.yearlyProjections.length, 6); // Tahun 0 s.d. Tahun 5
+    assert.equal(projRes.data.data.isEstimate, true);
+    assert.ok(
+      projRes.data.data.estimationDisclaimer.toLowerCase().includes("estimasi")
+    );
+
+    // Validasi menolak input kapasitas awal negatif/nol atau periode tidak valid
+    const invalidCapRes = await apiRequest("/calculations/battery-degradation", {
+      method: "POST",
+      body: {
+        initialCapacityKwh: -10,
+        degradationModelId: "lfp_standard",
+        projectionYears: 5,
+      },
+    });
+    assert.equal(invalidCapRes.status, 400);
+
+    const invalidPeriodRes = await apiRequest("/calculations/battery-degradation", {
+      method: "POST",
+      body: {
+        initialCapacityKwh: 40,
+        degradationModelId: "lfp_standard",
+        projectionYears: 0,
+      },
+    });
+    assert.equal(invalidPeriodRes.status, 400);
+  });
+
+  test("PBI 18 (KEL2-80): Estimasi Biaya Penggantian Baterai EV menyediakan parameter harga, menghitung biaya & cadangan periode, serta menandai hasil sebagai estimasi", async () => {
+    // KEL2-165: Daftar preset parameter harga penggantian baterai tersedia
+    const presetsRes = await apiRequest(
+      "/calculations/battery-replacement/presets"
+    );
+    assert.equal(presetsRes.status, 200);
+    assert.equal(presetsRes.data.success, true);
+    assert.ok(presetsRes.data.data.length >= 4);
+
+    // KEL2-164, KEL2-166, KEL2-167, KEL2-168: Hitung estimasi biaya penggantian baterai (40 kWh, LFP Mobil, 8 tahun)
+    const calcRes = await apiRequest("/calculations/battery-replacement", {
+      method: "POST",
+      body: {
+        batteryCapacityKwh: 40,
+        pricePresetId: "lfp_car_standard",
+        horizonYears: 8,
+      },
+    });
+    assert.equal(calcRes.status, 200);
+    assert.equal(calcRes.data.success, true);
+    assert.equal(calcRes.data.data.batteryCapacityKwh, 40);
+    assert.equal(calcRes.data.data.pricePerKwhIdr, 2200000);
+    assert.equal(calcRes.data.data.packCostIdr, 88000000);
+    assert.equal(calcRes.data.data.installationFeeIdr, 3500000);
+    assert.equal(calcRes.data.data.totalEstimatedCostIdr, 91500000);
+    assert.equal(calcRes.data.data.annualReserveCostIdr, 11437500);
+    assert.equal(calcRes.data.data.monthlyReserveCostIdr, 953125);
+    assert.equal(calcRes.data.data.priceUnitLabel, "Rp/kWh");
+    assert.ok(calcRes.data.data.referencePeriod.includes("2026"));
+    assert.equal(calcRes.data.data.isEstimate, true);
+    assert.ok(
+      calcRes.data.data.estimationDisclaimer.toLowerCase().includes("estimasi")
+    );
+
+    // Validasi menolak input kapasitas baterai negatif/nol
+    const invalidCapRes = await apiRequest(
+      "/calculations/battery-replacement",
+      {
+        method: "POST",
+        body: {
+          batteryCapacityKwh: -5,
+          pricePresetId: "lfp_car_standard",
+        },
+      }
+    );
+    assert.equal(invalidCapRes.status, 400);
+
+    // Validasi menolak body JSON rusak dengan 400 (bukan 500)
+    const malformedRes = await fetch(
+      `${baseUrl}/calculations/battery-replacement`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Connection: "close" },
+        body: "{bad json",
+      }
+    );
+    assert.equal(malformedRes.status, 400);
+    const malformedBody = (await malformedRes.json()) as {
+      success: boolean;
+      error: string;
+    };
+    assert.equal(malformedBody.success, false);
+    assert.ok(malformedBody.error.toLowerCase().includes("json"));
   });
 });

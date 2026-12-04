@@ -408,3 +408,107 @@ export interface FacilityRouteResult {
   calculationMethod: "OSRM_ROAD_NETWORK" | "GEODESIC_URBAN_MODEL";
 }
 
+// PBI 17 (KEL2-81): Estimasi Penurunan Kapasitas Baterai EV
+export interface BatteryDegradationModelPreset {
+  id: string;
+  name: string;
+  chemistry: string;
+  annualDegradationRatePct: number;
+  warrantyThresholdSohPct: number;
+  description: string;
+  usageProfile: string;
+}
+
+export interface BatteryDegradationInput {
+  evModelId?: string;
+  initialCapacityKwh: number;
+  degradationModelId: string;
+  projectionYears: number;
+  initialRangeKm?: number;
+}
+
+export interface BatteryYearlyProjectionPoint {
+  year: number;
+  projectedCapacityKwh: number;
+  capacityLossKwh: number;
+  sohPercentage: number;
+  cumulativeDegradationPercentage: number;
+  projectedRangeKm?: number;
+}
+
+export interface BatteryDegradationResult {
+  evModelId?: string;
+  evModelName?: string;
+  initialCapacityKwh: number;
+  projectedCapacityKwh: number;
+  capacityLossKwh: number;
+  initialSohPercentage: number;
+  projectedSohPercentage: number;
+  totalDegradationPercentage: number;
+  annualDegradationRatePct: number;
+  projectionYears: number;
+  degradationModelId: string;
+  degradationModelName: string;
+  chemistry: string;
+  warrantyThresholdSohPct: number;
+  healthStatus: "OPTIMAL" | "MODERATE" | "BELOW_WARRANTY";
+  healthStatusLabel: string;
+  initialRangeKm?: number;
+  projectedRangeKm?: number;
+  rangeLossKm?: number;
+  yearlyProjections: BatteryYearlyProjectionPoint[];
+  isEstimate: true;
+  estimationDisclaimer: string;
+}
+
+// PBI 18 (KEL2-80): Estimasi Biaya Penggantian Baterai EV
+export interface BatteryReplacementPricePreset {
+  id: string;
+  name: string;
+  chemistry: string;
+  vehicleCategory: ApplicableVehicleType;
+  pricePerKwhIdr: number;
+  installationFeeIdr: number;
+  unitLabel: string; // e.g., "Rp/kWh"
+  referencePeriod: string; // e.g., "Acuan Harga Pasar Semester I 2026"
+  warrantyYears: number;
+  estimatedLifespanYears: number;
+  description: string;
+}
+
+export interface BatteryReplacementCostInput {
+  evModelId?: string;
+  batteryCapacityKwh: number;
+  pricePresetId?: string;
+  customPricePerKwhIdr?: number;
+  customInstallationFeeIdr?: number;
+  horizonYears?: number;
+}
+
+export interface BatteryReplacementCostResult {
+  evModelId?: string;
+  evModelName?: string;
+  batteryCapacityKwh: number;
+  pricePresetId: string;
+  pricePresetName: string;
+  chemistry: string;
+  pricePerKwhIdr: number;
+  packCostIdr: number;
+  installationFeeIdr: number;
+  totalEstimatedCostIdr: number;
+  horizonYears: number;
+  annualReserveCostIdr: number;
+  monthlyReserveCostIdr: number;
+  currencyUnit: string; // "IDR (Rupiah)"
+  priceUnitLabel: string; // "Rp/kWh"
+  referencePeriod: string; // "Acuan Harga Pasar Semester I 2026"
+  horizonPeriodLabel: string; // e.g., "Horizon Perencanaan 8 Tahun"
+  warrantyYears: number;
+  estimatedLifespanYears: number;
+  isEstimate: true;
+  estimationBadgeLabel: string;
+  estimationDisclaimer: string;
+}
+
+
+
