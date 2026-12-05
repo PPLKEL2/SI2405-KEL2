@@ -6,6 +6,7 @@ import {
   calculateComparison,
   calculateEvEnergy,
   calculateFuelCost,
+  calculateHomeCharging,
   calculateIceMaintenance,
 } from "../calculations/sprint1-calculators.js";
 import {
@@ -162,50 +163,14 @@ calculationsRouter.post(
   }
 );
 
-// PBI 17 (KEL2-81): Daftar Model Parameter Degradasi Baterai EV (Publik / Guest)
-calculationsRouter.get(
-  "/calculations/battery-degradation/models",
-  (_req: Request, res: Response) => {
-    res.json({
-      success: true,
-      count: BATTERY_DEGRADATION_MODELS.length,
-      data: BATTERY_DEGRADATION_MODELS,
-      timestamp: new Date().toISOString(),
-    });
-  }
-);
-
-// PBI 17 (KEL2-81): Estimasi Penurunan Kapasitas Baterai EV (Publik / Guest)
+// PBI 19 (KEL2-169..173): Simulator Kelayakan & Estimasi Waktu Charging EV di Rumah (Publik / Guest)
 calculationsRouter.post(
-  "/calculations/battery-degradation",
+  "/calculations/home-charging",
   (req: Request, res: Response) => {
-    const body = { ...(req.body ?? {}) };
-    if (body.evModelId) {
-      const ev = evModelRepository.getById(String(body.evModelId));
-      if (ev) {
-        if (
-          body.initialCapacityKwh === undefined ||
-          body.initialCapacityKwh === null ||
-          String(body.initialCapacityKwh).trim() === ""
-        ) {
-          body.initialCapacityKwh = ev.batteryKwh;
-        }
-        if (
-          body.initialRangeKm === undefined ||
-          body.initialRangeKm === null ||
-          String(body.initialRangeKm).trim() === ""
-        ) {
-          body.initialRangeKm = ev.wltpRangeKm;
-        }
-        body.evModelName = `${ev.brand} ${ev.modelName}`;
-      }
-    }
-
-    const result = calculateBatteryDegradation(body);
+    const result = calculateHomeCharging(req.body ?? {});
     if (!result.ok || !result.data) {
       const firstErr =
-        Object.values(result.errors ?? {})[0] ||
-        "Parameter proyeksi degradasi baterai tidak valid.";
+        Object.values(result.errors ?? {})[0] || "Parameter kelayakan charging rumah tidak valid.";
       res.status(400).json({
         success: false,
         error: firstErr,
@@ -222,55 +187,4 @@ calculationsRouter.post(
   }
 );
 
-// PBI 18 (KEL2-80 / KEL2-165): Daftar Parameter Harga Penggantian Baterai EV (Publik / Guest)
-calculationsRouter.get(
-  "/calculations/battery-replacement/presets",
-  (_req: Request, res: Response) => {
-    res.json({
-      success: true,
-      count: BATTERY_REPLACEMENT_PRICE_PRESETS.length,
-      data: BATTERY_REPLACEMENT_PRICE_PRESETS,
-      timestamp: new Date().toISOString(),
-    });
-  }
-);
 
-// PBI 18 (KEL2-80): Estimasi Biaya Penggantian Baterai EV (Publik / Guest)
-calculationsRouter.post(
-  "/calculations/battery-replacement",
-  (req: Request, res: Response) => {
-    const body = { ...(req.body ?? {}) };
-    if (body.evModelId) {
-      const ev = evModelRepository.getById(String(body.evModelId));
-      if (ev) {
-        if (
-          body.batteryCapacityKwh === undefined ||
-          body.batteryCapacityKwh === null ||
-          String(body.batteryCapacityKwh).trim() === ""
-        ) {
-          body.batteryCapacityKwh = ev.batteryKwh;
-        }
-        body.evModelName = `${ev.brand} ${ev.modelName}`;
-      }
-    }
-
-    const result = calculateBatteryReplacementCost(body);
-    if (!result.ok || !result.data) {
-      const firstErr =
-        Object.values(result.errors ?? {})[0] ||
-        "Parameter perhitungan biaya penggantian baterai tidak valid.";
-      res.status(400).json({
-        success: false,
-        error: firstErr,
-        errors: result.errors,
-      });
-      return;
-    }
-
-    res.json({
-      success: true,
-      data: result.data,
-      timestamp: new Date().toISOString(),
-    });
-  }
-);

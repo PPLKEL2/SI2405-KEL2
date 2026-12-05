@@ -7,11 +7,19 @@ export const evModelsRouter = Router();
 // PBI 03 & PBI 04: Daftar & Pencarian/Filter Katalog EV (Publik / Guest)
 evModelsRouter.get("/ev-models", (req: Request, res: Response) => {
   const q = req.query.q ? String(req.query.q) : undefined;
-  const category = req.query.category ? String(req.query.category) : undefined;
+  // ponytail: support both category and PBI3/PBI4 type query param
+  const category = req.query.category
+    ? String(req.query.category)
+    : req.query.type
+    ? String(req.query.type)
+    : undefined;
   const maxPrice = req.query.maxPrice !== undefined ? Number(req.query.maxPrice) : undefined;
   const minBattery =
     req.query.minBattery !== undefined ? Number(req.query.minBattery) : undefined;
+  const maxBattery =
+    req.query.maxBattery !== undefined ? Number(req.query.maxBattery) : undefined;
   const minRange = req.query.minRange !== undefined ? Number(req.query.minRange) : undefined;
+  const sort = req.query.sort ? String(req.query.sort) : undefined;
 
   // Untuk role USER/Guest, default tampilkan hanya yang aktif kecuali MITRA meminta semua
   const activeOnlyParam = req.query.activeOnly;
@@ -25,7 +33,9 @@ evModelsRouter.get("/ev-models", (req: Request, res: Response) => {
     category,
     maxPrice,
     minBattery,
+    maxBattery,
     minRange,
+    sort,
     activeOnly,
   });
 

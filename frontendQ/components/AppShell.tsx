@@ -44,25 +44,12 @@ export function AppShell({ children }: AppShellProps) {
       ),
     },
     {
-      label: "Degradasi Baterai",
-      href: "/kalkulator/degradasi-baterai",
+      label: "Charging Rumah",
+      href: "/kalkulator/charging-rumah",
       icon: (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="7" width="18" height="10" rx="2" ry="2" />
-          <line x1="22" y1="11" x2="22" y2="13" />
-          <line x1="6" y1="11" x2="6" y2="13" />
-          <line x1="10" y1="11" x2="10" y2="13" />
-        </svg>
-      ),
-    },
-    {
-      label: "Biaya Ganti Baterai",
-      href: "/kalkulator/penggantian-baterai",
-      icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="7" width="18" height="10" rx="2" ry="2" />
-          <line x1="22" y1="11" x2="22" y2="13" />
-          <path d="M11 10h2v4h-2z" />
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
         </svg>
       ),
     },

@@ -211,14 +211,12 @@ export default function MitraLayout({
           </div>
         )}
 
-        {/* Desktop Sidebar (1:1 with Figma Frame 22) */}
+        {/* Desktop Sidebar */}
         <aside className="hidden md:flex flex-col w-64 border-r border-slate-200 bg-white min-h-screen px-4 py-6 shrink-0 sticky top-0 h-screen">
-          {/* Section Heading */}
           <div className="px-3 mb-2 text-[11px] font-bold text-slate-400 tracking-wider">
             PORTAL MITRA
           </div>
 
-          {/* Navigation Items */}
           <nav className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const active = item.exact
@@ -241,10 +239,8 @@ export default function MitraLayout({
             })}
           </nav>
 
-          {/* Spacer */}
           <div className="flex-1" />
 
-          {/* Logout Action */}
           <div className="pt-4 border-t border-slate-100">
             <button
               type="button"
