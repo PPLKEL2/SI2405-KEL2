@@ -1,4 +1,8 @@
-import type { VehicleCategory } from "../types/domain.js";
+import type {
+  BatteryDegradationModelPreset,
+  BatteryReplacementPricePreset,
+  VehicleCategory,
+} from "../types/domain.js";
 
 export interface IceVehiclePreset {
   id: string;
@@ -157,4 +161,110 @@ export const ORIGIN_LOCATION_PRESETS: OriginLocationPreset[] = [
     longitude: 112.7389,
   },
 ];
+
+// PBI 17 (KEL2-81 / KEL2-160): Model Parameter Degradasi Baterai EV
+export const BATTERY_DEGRADATION_MODELS: BatteryDegradationModelPreset[] = [
+  {
+    id: "lfp_standard",
+    name: "LFP Standar — Pemakaian Harian Normal (1,5%/tahun)",
+    chemistry: "LFP (Lithium Iron Phosphate)",
+    annualDegradationRatePct: 1.5,
+    warrantyThresholdSohPct: 70,
+    usageProfile: "Kombinasi Home Charging AC & sesekali SPKLU DC",
+    description:
+      "Model degradasi baterai LFP standar dengan ketahanan siklus tinggi dan rata-rata penurunan kapasitas ~1,5% per tahun.",
+  },
+  {
+    id: "nmc_standard",
+    name: "NMC Standar — Pemakaian Harian Normal (2,0%/tahun)",
+    chemistry: "NMC (Nickel Manganese Cobalt)",
+    annualDegradationRatePct: 2.0,
+    warrantyThresholdSohPct: 70,
+    usageProfile: "Kombinasi pengisian rutin perkotaan & perjalanan antarkota",
+    description:
+      "Model degradasi baterai NMC berdensitas energi tinggi dengan rata-rata penurunan kapasitas ~2,0% per tahun.",
+  },
+  {
+    id: "fast_charging_intensive",
+    name: "Intensif — Dominan DC Fast Charging & Suhu Tinggi (3,0%/tahun)",
+    chemistry: "LFP / NMC (beban termal & arus tinggi)",
+    annualDegradationRatePct: 3.0,
+    warrantyThresholdSohPct: 70,
+    usageProfile: "Mobilitas tinggi dengan pengisian cepat DC secara rutin di iklim tropis",
+    description:
+      "Model degradasi pada penggunaan intensif dan frekuensi DC Fast Charging tinggi dengan laju penurunan ~3,0% per tahun.",
+  },
+  {
+    id: "eco_home_charging",
+    name: "Konservatif — Dominan AC Home Charging 20%–80% (1,0%/tahun)",
+    chemistry: "LFP / NMC (manajemen SoC optimal)",
+    annualDegradationRatePct: 1.0,
+    warrantyThresholdSohPct: 70,
+    usageProfile: "Pengisian lambat AC di rumah dengan batas SoC terjaga 20%–80%",
+    description:
+      "Model degradasi konservatif untuk perawatan baterai optimal dengan laju penurunan rata-rata ~1,0% per tahun.",
+  },
+];
+
+// PBI 18 (KEL2-80 / KEL2-165): Parameter Harga Penggantian Baterai EV
+export const BATTERY_REPLACEMENT_PRICE_PRESETS: BatteryReplacementPricePreset[] = [
+  {
+    id: "lfp_car_standard",
+    name: "Baterai Mobil EV — LFP Standar (Rp 2.200.000/kWh)",
+    chemistry: "LFP (Lithium Iron Phosphate)",
+    vehicleCategory: "Mobil",
+    pricePerKwhIdr: 2200000,
+    installationFeeIdr: 3500000,
+    unitLabel: "Rp/kWh",
+    referencePeriod: "Acuan Harga Pasar Semester I 2026",
+    warrantyYears: 8,
+    estimatedLifespanYears: 10,
+    description:
+      "Estimasi penggantian pack baterai LFP untuk mobil listrik penumpang (seperti Wuling Air ev, BinguoEV, BYD Atto 3) termasuk jasa kalibrasi BMS dan instalasi.",
+  },
+  {
+    id: "nmc_car_performance",
+    name: "Baterai Mobil EV — NMC High Density (Rp 2.850.000/kWh)",
+    chemistry: "NMC (Nickel Manganese Cobalt)",
+    vehicleCategory: "Mobil",
+    pricePerKwhIdr: 2850000,
+    installationFeeIdr: 4500000,
+    unitLabel: "Rp/kWh",
+    referencePeriod: "Acuan Harga Pasar Semester I 2026",
+    warrantyYears: 8,
+    estimatedLifespanYears: 9,
+    description:
+      "Estimasi penggantian modul/pack baterai NMC berdensitas energi tinggi untuk SUV/Sedan listrik jarak jauh (seperti Hyundai Ioniq 5/6) beserta pendingin termal.",
+  },
+  {
+    id: "lfp_motorcycle_pack",
+    name: "Baterai Motor Listrik — LFP / Swappable Pack (Rp 2.400.000/kWh)",
+    chemistry: "LFP / Li-Ion 72V Pack",
+    vehicleCategory: "Motor",
+    pricePerKwhIdr: 2400000,
+    installationFeeIdr: 500000,
+    unitLabel: "Rp/kWh",
+    referencePeriod: "Acuan Harga Pasar Semester I 2026",
+    warrantyYears: 3,
+    estimatedLifespanYears: 5,
+    description:
+      "Estimasi penggantian unit baterai motor listrik roda dua (1,5 – 4,5 kWh) termasuk pemeriksaan konektor daya dan kontroler.",
+  },
+  {
+    id: "remanufactured_modular",
+    name: "Rekondisi / Modular Cell Refurbished Resmi (Rp 1.650.000/kWh)",
+    chemistry: "LFP / NMC Certified Refurbished",
+    vehicleCategory: "Semua",
+    pricePerKwhIdr: 1650000,
+    installationFeeIdr: 2500000,
+    unitLabel: "Rp/kWh",
+    referencePeriod: "Acuan Harga Pasar Semester I 2026",
+    warrantyYears: 4,
+    estimatedLifespanYears: 6,
+    description:
+      "Estimasi penggantian menggunakan modul sel baterai rekondisi tersertifikasi (remanufactured pack) dengan biaya lebih ekonomis.",
+  },
+];
+
+
 

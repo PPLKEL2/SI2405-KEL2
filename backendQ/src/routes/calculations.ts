@@ -1,12 +1,17 @@
 import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../auth/security.js";
 import {
+  calculateBatteryDegradation,
+  calculateBatteryReplacementCost,
   calculateComparison,
   calculateEvEnergy,
   calculateFuelCost,
+  calculateHomeCharging,
   calculateIceMaintenance,
 } from "../calculations/sprint1-calculators.js";
 import {
+  BATTERY_DEGRADATION_MODELS,
+  BATTERY_REPLACEMENT_PRICE_PRESETS,
   ICE_VEHICLE_PRESETS,
   EV_MAINTENANCE_PRESETS,
   ORIGIN_LOCATION_PRESETS,
@@ -42,6 +47,8 @@ calculationsRouter.get(
         icePresets: ICE_VEHICLE_PRESETS,
         evMaintenancePresets: EV_MAINTENANCE_PRESETS,
         originPresets: ORIGIN_LOCATION_PRESETS,
+        batteryDegradationModels: BATTERY_DEGRADATION_MODELS,
+        batteryReplacementPresets: BATTERY_REPLACEMENT_PRICE_PRESETS,
         energyTariffs: activeTariffs,
         evIncentives: activeIncentives,
         evModels: activeEvModels,
@@ -155,4 +162,29 @@ calculationsRouter.post(
     });
   }
 );
+
+// PBI 19 (KEL2-169..173): Simulator Kelayakan & Estimasi Waktu Charging EV di Rumah (Publik / Guest)
+calculationsRouter.post(
+  "/calculations/home-charging",
+  (req: Request, res: Response) => {
+    const result = calculateHomeCharging(req.body ?? {});
+    if (!result.ok || !result.data) {
+      const firstErr =
+        Object.values(result.errors ?? {})[0] || "Parameter kelayakan charging rumah tidak valid.";
+      res.status(400).json({
+        success: false,
+        error: firstErr,
+        errors: result.errors,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: result.data,
+      timestamp: new Date().toISOString(),
+    });
+  }
+);
+
 

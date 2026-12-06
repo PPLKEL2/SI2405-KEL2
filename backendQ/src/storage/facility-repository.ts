@@ -262,33 +262,46 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
   }
   if (!address) errors.address = "Alamat fasilitas wajib diisi.";
   if (!operatingHours) errors.operatingHours = "Jam operasional wajib diisi.";
-  if (!contact) errors.contact = "Kontak fasilitas wajib diisi.";
-  else if (!/^(?=.*\d)[0-9+()\-/\s]+$/.test(contact)) {
+
+  const digitCount = (contact.match(/\d/g) || []).length;
+  if (!contact) {
+    errors.contact = "Kontak layanan fasilitas wajib diisi.";
+  } else if (/[a-zA-Z]/.test(contact) || !/^(?=.*\d)[0-9+()\-/\s.]+$/.test(contact)) {
     errors.contact =
-      "Kontak fasilitas hanya boleh berisi angka dan format telepon yang valid.";
+      "Kontak layanan tidak valid: hanya boleh berisi angka dan simbol telepon (+, -, (), /), tidak boleh berisi huruf.";
+  } else if (digitCount < 3 || digitCount > 20) {
+    errors.contact =
+      "Kontak layanan harus memiliki minimal 3 digit dan maksimal 20 digit angka.";
   }
 
-  const latitude = Number(input.latitude);
-  const longitude = Number(input.longitude);
+  const rawLatStr =
+    input.latitude === undefined || input.latitude === null
+      ? ""
+      : String(input.latitude).trim();
+  const rawLonStr =
+    input.longitude === undefined || input.longitude === null
+      ? ""
+      : String(input.longitude).trim();
 
-  if (
-    input.latitude === undefined ||
-    input.latitude === "" ||
-    !Number.isFinite(latitude) ||
-    latitude < -90 ||
-    latitude > 90
-  ) {
-    errors.latitude = "Latitude harus berupa angka antara -90 s.d. 90.";
+  const latitude = Number(rawLatStr);
+  const longitude = Number(rawLonStr);
+
+  if (rawLatStr === "") {
+    errors.latitude = "Latitude wajib diisi.";
+  } else if (!Number.isFinite(latitude)) {
+    errors.latitude =
+      "Latitude tidak valid: harus berupa angka (contoh: -6.2088), tidak boleh berisi huruf/karakter.";
+  } else if (latitude < -90 || latitude > 90) {
+    errors.latitude = "Latitude harus berada dalam rentang -90 s.d. 90.";
   }
 
-  if (
-    input.longitude === undefined ||
-    input.longitude === "" ||
-    !Number.isFinite(longitude) ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
-    errors.longitude = "Longitude harus berupa angka antara -180 s.d. 180.";
+  if (rawLonStr === "") {
+    errors.longitude = "Longitude wajib diisi.";
+  } else if (!Number.isFinite(longitude)) {
+    errors.longitude =
+      "Longitude tidak valid: harus berupa angka (contoh: 106.8456), tidak boleh berisi huruf/karakter.";
+  } else if (longitude < -180 || longitude > 180) {
+    errors.longitude = "Longitude harus berada dalam rentang -180 s.d. 180.";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -627,9 +640,18 @@ class FacilityRepository {
       errors.unit = `Satuan untuk ${serviceType} harus berupa ${unit}.`;
     }
 
-    const priceIdr = Number(input.priceIdr);
-    if (!Number.isFinite(priceIdr) || priceIdr <= 0) {
-      errors.priceIdr = "Nilai tarif layanan harus berupa angka positif (> 0).";
+    const rawPriceStr =
+      input.priceIdr === undefined || input.priceIdr === null
+        ? ""
+        : String(input.priceIdr).trim();
+    const priceIdr = Number(rawPriceStr);
+    if (rawPriceStr === "") {
+      errors.priceIdr = "Harga layanan wajib diisi.";
+    } else if (!Number.isFinite(priceIdr)) {
+      errors.priceIdr =
+        "Harga layanan tidak valid: harus berupa angka (tidak boleh berisi huruf/karakter).";
+    } else if (priceIdr <= 0 || priceIdr > 10000000) {
+      errors.priceIdr = "Nilai tarif layanan harus berupa angka positif (> Rp 0).";
     }
 
     const validFrom = String(input.validFrom ?? "").trim();

@@ -88,8 +88,6 @@ export default function FuelCostCalculatorPage() {
       if (err instanceof ApiHttpError) {
         setErrorMsg(err.message);
         setFieldErrors(err.errors || {});
-      } else {
-        setErrorMsg("Gagal menghitung biaya BBM.");
       }
     } finally {
       setLoading(false);
@@ -146,14 +144,23 @@ export default function FuelCostCalculatorPage() {
     runCalculation();
   };
 
-  // Estimasi perawatan dasar untuk melengkapi F06
+  // Estimasi perawatan dasar & perhitungan real-time BBM (fallback saat offline)
   const currentPreset = icePresets.find((p) => p.id === selectedPresetId) || icePresets[0];
-  const dailyKmNum = Number(distanceInputKm) || 60;
+  const dailyKmNum = Number(distanceInputKm) > 0 ? Number(distanceInputKm) : 60;
+  const kmlNum = Number(kmPerLiter) > 0 ? Number(kmPerLiter) : 45;
+  const priceNum = Number(fuelPricePerLiter) > 0 ? Number(fuelPricePerLiter) : 10000;
   const usageScale = Math.max(0.4, (dailyKmNum * 365) / 14600);
 
-  const monthlyBbmCost = result?.monthlyCostIdr || 400000;
-  const monthlyLiters = result?.monthlyLiters || 40.0;
-  const annualBbmCost = result?.annualCostIdr || 4800000;
+  const localDailyLiters = dailyKmNum / kmlNum;
+  const localMonthlyLiters = (dailyKmNum * 30) / kmlNum;
+  const localDailyBbmCost = Math.round(localDailyLiters * priceNum);
+  const localMonthlyBbmCost = Math.round(localMonthlyLiters * priceNum);
+  const localAnnualBbmCost = Math.round(((dailyKmNum * 365) / kmlNum) * priceNum);
+
+  const dailyBbmCost = result?.dailyCostIdr ?? localDailyBbmCost;
+  const monthlyBbmCost = result?.monthlyCostIdr ?? localMonthlyBbmCost;
+  const monthlyLiters = result?.monthlyLiters ?? localMonthlyLiters;
+  const annualBbmCost = result?.annualCostIdr ?? localAnnualBbmCost;
 
   const estOilAnnual = Math.round((currentPreset?.annualOilAndFilterIdr || 360000) * usageScale);
   const estServiceAnnual = Math.round((currentPreset?.annualPeriodicServiceIdr || 480000) * usageScale);
@@ -261,8 +268,12 @@ export default function FuelCostCalculatorPage() {
                 <label htmlFor="fuel-type-select" className="text-xs font-bold text-slate-800">
                   Jenis BBM
                 </label>
-                <span className="text-[10px] font-medium text-slate-400">
-                  Referensi Superadmin
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  Tarif Superadmin
                 </span>
               </div>
               <select
@@ -278,35 +289,11 @@ export default function FuelCostCalculatorPage() {
                   </option>
                 ))}
               </select>
-
-              <div className="mt-3">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label htmlFor="fuel-price-input" className="text-xs font-bold text-slate-800">
-                    Harga per Liter (Dapat Disesuaikan)
-                  </label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-500">Rp</span>
-                  <input
-                    id="fuel-price-input"
-                    data-testid="fuel-price-input"
-                    type="number"
-                    min="1"
-                    step="100"
-                    value={fuelPricePerLiter}
-                    onChange={(e) => {
-                      setFuelPricePerLiter(e.target.value);
-                      runCalculation({ fuelPricePerLiter: Number(e.target.value) });
-                    }}
-                    className="h-8 w-32 rounded-lg border border-slate-200 px-2 text-xs num focus:border-[#2563EB] focus:outline-none"
-                  />
-                  <span className="text-[11px] text-slate-400">/ liter</span>
-                </div>
-                {fieldErrors.fuelPricePerLiter && (
-                  <p className="mt-1 text-[11px] font-semibold text-red-600">
-                    {fieldErrors.fuelPricePerLiter}
-                  </p>
-                )}
+              <div className="mt-1.5 flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                <span>Harga resmi per liter:</span>
+                <span className="num font-bold text-slate-900">
+                  {formatRupiah(Number(fuelPricePerLiter))} / liter
+                </span>
               </div>
             </div>
 
@@ -379,7 +366,7 @@ export default function FuelCostCalculatorPage() {
                   {formatNumberId(monthlyLiters, 1)} liter
                 </span>
                 <div className="mt-3 hidden border-t border-slate-100 pt-2 text-[10px] text-slate-400 sm:block">
-                  Harian: <span data-testid="fuel-daily-cost">{formatRupiah(result?.dailyCostIdr || 0)}</span> · Tahunan: <span data-testid="fuel-annual-cost">{formatRupiah(annualBbmCost)}</span>
+                  Harian: <span data-testid="fuel-daily-cost">{formatRupiah(dailyBbmCost)}</span> · Tahunan: <span data-testid="fuel-annual-cost">{formatRupiah(annualBbmCost)}</span>
                 </div>
               </div>
 

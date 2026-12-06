@@ -198,6 +198,8 @@ Aplikasi MobilitiQ menerapkan pemisahan akses yang jelas antara pengunjung umum 
 | **PBI 10** | Manajemen Insentif & Pajak EV (Superadmin) | **Wajib SUPERADMIN**| `/admin/insentif-pajak` | `GET/POST /api/v1/admin/ev-incentives`, `PUT/DELETE /api/v1/admin/ev-incentives/:id`, `GET /api/v1/ev-incentives/active` (Publik) |
 | **PBI 11** | Peta Interaktif Fasilitas EV | **Publik / Guest** | `/fasilitas/peta` | `GET /api/v1/facilities?activeOnly=true` (Publik) |
 | **PBI 12** | Kalkulator Jarak dan Waktu ke Fasilitas EV | **Publik / Guest** | `/fasilitas/peta` | `POST /api/v1/facilities/route` (Publik) |
+| **PBI 17** | Estimasi Penurunan Kapasitas Baterai EV | **Publik / Guest** | `/kalkulator/degradasi-baterai` | `GET /api/v1/calculations/battery-degradation/models`, `POST /api/v1/calculations/battery-degradation` (Publik) |
+| **PBI 18** | Estimasi Biaya Penggantian Baterai EV | **Publik / Guest** | `/kalkulator/penggantian-baterai` | `GET /api/v1/calculations/battery-replacement/presets`, `POST /api/v1/calculations/battery-replacement` (Publik) |
 
 ---
 

@@ -408,3 +408,45 @@ export interface FacilityRouteResult {
   calculationMethod: "OSRM_ROAD_NETWORK" | "GEODESIC_URBAN_MODEL";
 }
 
+// PBI 19 (KEL2-169..173): Kelayakan & Estimasi Waktu Charging EV di Rumah
+export type HomeChargingFeasibilityStatus =
+  | "CUKUP"
+  | "CUKUP_BERISIKO"
+  | "TIDAK_CUKUP";
+
+export interface HomeChargingInput {
+  homePowerVa: number;
+  chargerPowerKw: number;
+  energyNeededKwh: number;
+  householdLoadWatt?: number;
+  homeTariffPerKwh?: number;
+}
+
+export interface HomeChargingResult {
+  homePowerVa: number;
+  homePowerKw: number;
+  safeLimitWatt: number;
+  chargerPowerKw: number;
+  chargerPowerWatt: number;
+  householdLoadWatt: number;
+  totalLoadWatt: number;
+  remainingPowerWatt: number;
+  safeMarginWatt: number;
+  deficitWatt: number;
+  utilizationPercentage: number;
+  energyNeededKwh: number;
+  estimatedHours: number;
+  estimatedMinutesTotal: number;
+  durationFormatted: string;
+  isSufficient: boolean;
+  hasOverloadRisk: boolean;
+  isOverloaded: boolean;
+  status: HomeChargingFeasibilityStatus;
+  statusLabel: string;
+  ruleExplanation: string;
+  overloadWarning: string | null;
+  recommendedPlnVa: number;
+  estimatedChargingCostIdr: number;
+}
+
+
