@@ -78,13 +78,69 @@ export default function MitraFasilitasPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
     setFieldErrors({});
+
+    const clientErrors: Record<string, string> = {};
+    if (!form.name.trim()) {
+      clientErrors.name = "Nama fasilitas wajib diisi.";
+    }
+    if (!form.address.trim()) {
+      clientErrors.address = "Alamat fasilitas wajib diisi.";
+    }
+    if (!form.operatingHours.trim()) {
+      clientErrors.operatingHours = "Jam operasional wajib diisi.";
+    }
+
+    const rawContact = form.contact.trim();
+    const contactDigits = (rawContact.match(/\d/g) || []).length;
+    if (!rawContact) {
+      clientErrors.contact = "Kontak layanan fasilitas wajib diisi.";
+    } else if (
+      /[a-zA-Z]/.test(rawContact) ||
+      !/^(?=.*\d)[0-9+()\-/\s.]+$/.test(rawContact)
+    ) {
+      clientErrors.contact =
+        "Kontak layanan tidak valid: hanya boleh berisi angka dan simbol telepon (+, -, (), /), tidak boleh berisi huruf.";
+    } else if (contactDigits < 3 || contactDigits > 20) {
+      clientErrors.contact =
+        "Kontak layanan harus memiliki minimal 3 digit dan maksimal 20 digit angka.";
+    }
+
+    const rawLat = String(form.latitude ?? "").trim();
+    const parsedLat = Number(rawLat);
+    if (!rawLat) {
+      clientErrors.latitude = "Latitude wajib diisi.";
+    } else if (!Number.isFinite(parsedLat)) {
+      clientErrors.latitude =
+        "Latitude tidak valid: harus berupa angka (contoh: -6.2088), tidak boleh berisi huruf/karakter.";
+    } else if (parsedLat < -90 || parsedLat > 90) {
+      clientErrors.latitude = "Latitude harus berada dalam rentang -90 s.d. 90.";
+    }
+
+    const rawLon = String(form.longitude ?? "").trim();
+    const parsedLon = Number(rawLon);
+    if (!rawLon) {
+      clientErrors.longitude = "Longitude wajib diisi.";
+    } else if (!Number.isFinite(parsedLon)) {
+      clientErrors.longitude =
+        "Longitude tidak valid: harus berupa angka (contoh: 106.8456), tidak boleh berisi huruf/karakter.";
+    } else if (parsedLon < -180 || parsedLon > 180) {
+      clientErrors.longitude = "Longitude harus berada dalam rentang -180 s.d. 180.";
+    }
+
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      setErrorMsg(Object.values(clientErrors).join(" • "));
+      return;
+    }
+
     setSubmitting(true);
 
     try {
       const payload = {
         ...form,
-        latitude: Number(form.latitude),
-        longitude: Number(form.longitude),
+        contact: rawContact,
+        latitude: parsedLat,
+        longitude: parsedLon,
       };
 
       if (editingId !== null) {
@@ -192,7 +248,7 @@ export default function MitraFasilitasPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Nama Fasilitas *
@@ -279,13 +335,14 @@ export default function MitraFasilitasPage() {
                   Latitude (-90 s.d. 90) *
                 </label>
                 <input
-                  type="number"
-                  step="any"
+                  type="text"
+                  inputMode="decimal"
                   data-testid="facility-form-lat"
                   value={form.latitude}
                   onChange={(e) =>
                     setForm({ ...form, latitude: e.target.value })
                   }
+                  placeholder="Contoh: -6.2088"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
                 {fieldErrors.latitude && (
@@ -300,13 +357,14 @@ export default function MitraFasilitasPage() {
                   Longitude (-180 s.d. 180) *
                 </label>
                 <input
-                  type="number"
-                  step="any"
+                  type="text"
+                  inputMode="decimal"
                   data-testid="facility-form-lon"
                   value={form.longitude}
                   onChange={(e) =>
                     setForm({ ...form, longitude: e.target.value })
                   }
+                  placeholder="Contoh: 106.8456"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
                 {fieldErrors.longitude && (
@@ -332,6 +390,11 @@ export default function MitraFasilitasPage() {
                   placeholder="24 Jam / 08:00 - 21:00 WIB"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
+                {fieldErrors.operatingHours && (
+                  <p className="mt-1 text-[11px] text-red-600">
+                    {fieldErrors.operatingHours}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -346,10 +409,10 @@ export default function MitraFasilitasPage() {
                   onChange={(e) =>
                     setForm({
                       ...form,
-                      contact: e.target.value.replace(/[^0-9+()\-/\s]/g, ""),
+                      contact: e.target.value,
                     })
                   }
-                  placeholder="021-5551234 / 123"
+                  placeholder="021-5551234 / 0812-3456-7890"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
                 {fieldErrors.contact && (

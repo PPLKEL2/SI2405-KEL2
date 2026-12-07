@@ -1,6 +1,9 @@
 import type {
-  BatteryFeasibilityInput,
-  BatteryFeasibilityResult,
+  BatteryDegradationInput,
+  BatteryDegradationResult,
+  BatteryReplacementCostInput,
+  BatteryReplacementCostResult,
+  BatteryYearlyProjectionPoint,
   ComparisonInput,
   ComparisonResult,
   EvEnergyInput,
@@ -18,6 +21,8 @@ import type {
   MaintenanceComparisonData,
 } from "../types/domain.js";
 import {
+  BATTERY_DEGRADATION_MODELS,
+  BATTERY_REPLACEMENT_PRICE_PRESETS,
   ICE_VEHICLE_PRESETS,
   EV_MAINTENANCE_PRESETS,
 } from "../data/reference-presets.js";
