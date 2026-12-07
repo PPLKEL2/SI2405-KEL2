@@ -17,6 +17,8 @@ export function Navbar() {
     { label: "Perawatan", href: "/kalkulator/perawatan" },
     { label: "Energi EV", href: "/kalkulator/energi-ev" },
     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
+    { label: "TCO", href: "/kalkulator/tco" },
+    { label: "Balik Modal", href: "/kalkulator/balik-modal" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
   ];
@@ -83,7 +85,7 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors ${
+                className={`rounded-xl px-2.5 py-1.5 text-[13px] font-semibold transition-colors ${
                   isActive
                     ? "bg-[#EEF5FF] text-[#2563EB]"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"

@@ -525,4 +525,203 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     });
     assert.equal(createIncentiveRes.status, 201);
   });
+
+  test("PBI 21 (KEL2-179..183): Perbandingan Total Biaya Kepemilikan (TCO) BBM vs EV Multi-Tahun", async () => {
+    // 1. KEL2-180: Endpoint data komponen biaya kendaraan
+    const compRes = await apiRequest("/calculations/tco-components");
+    assert.equal(compRes.status, 200);
+    assert.ok(compRes.data.data.icePresets.length >= 6);
+    assert.ok(compRes.data.data.evModels.length >= 4);
+    assert.ok(compRes.data.data.energyTariffs.length >= 4);
+    assert.ok(compRes.data.data.evIncentives.length >= 1);
+
+    // 2. KEL2-181..183: Hitung TCO 5 tahun (Honda Vario 125 vs Polytron Fox-R dengan subsidi Rp 7 jt)
+    const tco5YrRes = await apiRequest("/calculations/tco", {
+      method: "POST",
+      body: {
+        ownershipYears: 5,
+        dailyDistanceKm: 50,
+        iceVehicleName: "Honda Vario 125",
+        icePurchasePriceIdr: 24500000,
+        iceKmPerLiter: 48,
+        fuelPricePerLiter: 10000,
+        iceAnnualMaintenanceIdr: 1380000,
+        iceAnnualTaxIdr: 350000,
+        evVehicleName: "Polytron Fox-R",
+        evPurchasePriceIdr: 20500000,
+        evIncentiveDiscountIdr: 7000000,
+        evIncentiveLabel: "Subsidi Motor Listrik Rp 7 Jt",
+        evConsumptionKwh100km: 2.9,
+        homeTariffPerKwh: 1444.7,
+        spkluTariffPerKwh: 2466,
+        homeChargingPercentage: 85,
+        evAnnualMaintenanceIdr: 450000,
+        evAnnualTaxIdr: 35000,
+        evBatteryScheme: "RENTAL",
+        evBatteryMonthlyRentalIdr: 200000,
+      },
+    });
+    assert.equal(tco5YrRes.status, 200);
+    const tco5 = tco5YrRes.data.data;
+    assert.equal(tco5.ownershipYears, 5);
+    assert.equal(tco5.ev.netPurchasePriceIdr, 13500000);
+    assert.equal(tco5.ev.batteryScheme, "RENTAL");
+    assert.equal(tco5.ev.totalBatteryCostIdr, 12000000);
+    assert.equal(tco5.moreEconomicalOption, "EV");
+    assert.ok(tco5.totalDifferenceIdr > 0);
+    assert.equal(tco5.totalDifferenceIdr, tco5.ice.totalCostIdr - tco5.ev.totalCostIdr);
+    assert.equal(tco5.components.length, 5);
+    assert.equal(tco5.yearlyProjection.length, 6); // Tahun 0 s/d Tahun 5
+
+    // Pastikan jumlah seluruh komponen sama persis dengan totalCostIdr (transparan & akurat)
+    const sumIceComponents = tco5.components.reduce((acc: number, c: any) => acc + c.iceTotalIdr, 0);
+    const sumEvComponents = tco5.components.reduce((acc: number, c: any) => acc + c.evTotalIdr, 0);
+    assert.equal(sumIceComponents, tco5.ice.totalCostIdr);
+    assert.equal(sumEvComponents, tco5.ev.totalCostIdr);
+
+    // 3. Skenario jangka pendek (1 tahun) mobil EV jauh lebih mahal di awal -> ICE lebih rendah di Th-1
+    const shortRes = await apiRequest("/calculations/tco", {
+      method: "POST",
+      body: {
+        ownershipYears: 1,
+        dailyDistanceKm: 30,
+        iceVehicleName: "Toyota Avanza 1.5 G",
+        icePurchasePriceIdr: 276000000,
+        iceKmPerLiter: 13.5,
+        fuelPricePerLiter: 10000,
+        iceAnnualMaintenanceIdr: 5000000,
+        iceAnnualTaxIdr: 3400000,
+        evVehicleName: "BYD Atto 3",
+        evPurchasePriceIdr: 515000000,
+        evIncentiveDiscountIdr: 0,
+        evConsumptionKwh100km: 14.9,
+        homeTariffPerKwh: 1444.7,
+        spkluTariffPerKwh: 2466,
+        homeChargingPercentage: 80,
+        evAnnualMaintenanceIdr: 1850000,
+        evAnnualTaxIdr: 143000,
+      },
+    });
+    assert.equal(shortRes.status, 200);
+    assert.equal(shortRes.data.data.moreEconomicalOption, "ICE");
+    assert.ok(shortRes.data.data.totalDifferenceIdr < 0);
+    assert.ok(shortRes.data.data.breakEvenYear > 1);
+
+    // 4. Validasi input tidak valid -> 400
+    const invalidPeriodRes = await apiRequest("/calculations/tco", {
+      method: "POST",
+      body: {
+        ownershipYears: 0,
+        dailyDistanceKm: -10,
+      },
+    });
+    assert.equal(invalidPeriodRes.status, 400);
+  });
+
+  test("PBI 22 (KEL2-184..188): Analisis Waktu Balik Modal (Payback Period / Break-Even Point) EV", async () => {
+    // 1. ACHIEVED_WITHIN_PERIOD: Mode VEHICLE (Vario 125 vs Alva One XP + subsidi Rp 7 jt -> gap Rp 7 jt)
+    const achievedRes = await apiRequest("/calculations/payback", {
+      method: "POST",
+      body: {
+        mode: "VEHICLE",
+        simulationPeriodYears: 5,
+        dailyDistanceKm: 50,
+        iceVehicleName: "Honda Vario 125",
+        icePurchasePriceIdr: 24500000,
+        iceKmPerLiter: 48,
+        fuelPricePerLiter: 10000,
+        iceAnnualMaintenanceIdr: 1380000,
+        iceAnnualTaxIdr: 350000,
+        evVehicleName: "Alva One XP",
+        evPurchasePriceIdr: 38500000,
+        evIncentiveDiscountIdr: 7000000,
+        evHomeChargerSetupCostIdr: 0,
+        evConsumptionKwh100km: 3.1,
+        homeTariffPerKwh: 1444.7,
+        spkluTariffPerKwh: 2466,
+        homeChargingPercentage: 85,
+        evAnnualMaintenanceIdr: 450000,
+        evAnnualTaxIdr: 35000,
+        evBatteryScheme: "BUYOUT",
+      },
+    });
+    assert.equal(achievedRes.status, 200);
+    const ach = achievedRes.data.data;
+    assert.equal(ach.initialInvestmentGapIdr, 7000000);
+    assert.ok(ach.monthlySavingsIdr > 0);
+    assert.equal(ach.paybackStatus, "ACHIEVED_WITHIN_PERIOD");
+    assert.equal(ach.isAchievedWithinPeriod, true);
+    assert.ok(ach.paybackMonths > 0 && ach.paybackMonths <= 60);
+    assert.ok(ach.assumptions.length >= 5);
+    assert.equal(ach.timeline.length, 6);
+
+    // 2. IMMEDIATE: Investasi awal EV bersih <= BBM & hemat bulanan > 0
+    const immediateRes = await apiRequest("/calculations/payback", {
+      method: "POST",
+      body: {
+        mode: "MANUAL",
+        simulationPeriodYears: 5,
+        manualInitialGapIdr: -4000000,
+        manualMonthlySavingsIdr: 300000,
+      },
+    });
+    assert.equal(immediateRes.status, 200);
+    assert.equal(immediateRes.data.data.paybackStatus, "IMMEDIATE");
+    assert.equal(immediateRes.data.data.paybackMonths, 0);
+    assert.equal(immediateRes.data.data.isAchievedWithinPeriod, true);
+
+    // 3. EXCEEDS_SIMULATION_PERIOD: Gap 60 jt, hemat 600 rb/bln (100 bln) > simulasi 5 th (60 bln)
+    const exceedsRes = await apiRequest("/calculations/payback", {
+      method: "POST",
+      body: {
+        mode: "MANUAL",
+        simulationPeriodYears: 5,
+        manualInitialGapIdr: 60000000,
+        manualMonthlySavingsIdr: 600000,
+      },
+    });
+    assert.equal(exceedsRes.status, 200);
+    assert.equal(exceedsRes.data.data.paybackStatus, "EXCEEDS_SIMULATION_PERIOD");
+    assert.equal(exceedsRes.data.data.isAchievedWithinPeriod, false);
+    assert.equal(exceedsRes.data.data.paybackMonths, 100);
+    assert.equal(exceedsRes.data.data.remainingGapAtEndOfPeriodIdr, 24000000);
+
+    // 4. NEVER_RECOVERED: Penghematan bulanan <= 0 -> investasi tidak dapat kembali
+    const neverRes = await apiRequest("/calculations/payback", {
+      method: "POST",
+      body: {
+        mode: "MANUAL",
+        simulationPeriodYears: 5,
+        manualInitialGapIdr: 15000000,
+        manualMonthlySavingsIdr: -50000,
+      },
+    });
+    assert.equal(neverRes.status, 200);
+    assert.equal(neverRes.data.data.paybackStatus, "NEVER_RECOVERED");
+    assert.equal(neverRes.data.data.isAchievedWithinPeriod, false);
+    assert.equal(neverRes.data.data.paybackMonths, null);
+
+    // 5. Validasi periode simulasi tidak valid & angka ekstrem -> 400
+    const badPaybackRes = await apiRequest("/calculations/payback", {
+      method: "POST",
+      body: {
+        mode: "MANUAL",
+        simulationPeriodYears: 0,
+        manualInitialGapIdr: 10000000,
+        manualMonthlySavingsIdr: 500000,
+      },
+    });
+    assert.equal(badPaybackRes.status, 400);
+
+    const overflowPaybackRes = await apiRequest("/calculations/payback", {
+      method: "POST",
+      body: {
+        mode: "MANUAL",
+        simulationPeriodYears: 5,
+        manualInitialGapIdr: 1e25,
+        manualMonthlySavingsIdr: 1e24,
+      },
+    });
+    assert.equal(overflowPaybackRes.status, 400);
+  });
 });

@@ -6,6 +6,8 @@ import {
   calculateFuelCost,
   calculateIceMaintenance,
 } from "../calculations/sprint1-calculators.js";
+import { calculateTco } from "../calculations/tco-calculator.js";
+import { calculatePaybackPeriod } from "../calculations/payback-calculator.js";
 import {
   ICE_VEHICLE_PRESETS,
   EV_MAINTENANCE_PRESETS,
@@ -140,6 +142,78 @@ calculationsRouter.post(
     if (!result.ok || !result.data) {
       const firstErr =
         Object.values(result.errors ?? {})[0] || "Parameter komparasi tidak valid.";
+      res.status(400).json({
+        success: false,
+        error: firstErr,
+        errors: result.errors,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: result.data,
+      timestamp: new Date().toISOString(),
+    });
+  }
+);
+
+// PBI 21 (KEL2-180): Menyediakan Data Komponen Biaya Kendaraan (BBM & EV, Tarif Energi & Insentif Aktif)
+calculationsRouter.get(
+  "/calculations/tco-components",
+  (_req: Request, res: Response) => {
+    const activeTariffs = energyTariffRepository.getActiveTariffs();
+    const activeIncentives = evIncentiveRepository.getActivePolicies();
+    const activeEvModels = evModelRepository.list({ activeOnly: true });
+
+    res.json({
+      success: true,
+      data: {
+        icePresets: ICE_VEHICLE_PRESETS,
+        evMaintenancePresets: EV_MAINTENANCE_PRESETS,
+        evModels: activeEvModels,
+        energyTariffs: activeTariffs,
+        evIncentives: activeIncentives,
+      },
+      timestamp: new Date().toISOString(),
+    });
+  }
+);
+
+// PBI 21 (KEL2-179..183): Kalkulator Total Biaya Kepemilikan (TCO) BBM vs EV Multi-Tahun (Publik / Guest)
+calculationsRouter.post(
+  "/calculations/tco",
+  (req: Request, res: Response) => {
+    const result = calculateTco(req.body ?? {});
+    if (!result.ok || !result.data) {
+      const firstErr =
+        Object.values(result.errors ?? {})[0] ||
+        "Parameter perhitungan total biaya kepemilikan tidak valid.";
+      res.status(400).json({
+        success: false,
+        error: firstErr,
+        errors: result.errors,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: result.data,
+      timestamp: new Date().toISOString(),
+    });
+  }
+);
+
+// PBI 22 (KEL2-184..188): Analisis Waktu Balik Modal (Payback Period / Break-Even Point) EV (Publik / Guest)
+calculationsRouter.post(
+  "/calculations/payback",
+  (req: Request, res: Response) => {
+    const result = calculatePaybackPeriod(req.body ?? {});
+    if (!result.ok || !result.data) {
+      const firstErr =
+        Object.values(result.errors ?? {})[0] ||
+        "Parameter perhitungan waktu balik modal tidak valid.";
       res.status(400).json({
         success: false,
         error: firstErr,

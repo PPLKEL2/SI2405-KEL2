@@ -408,3 +408,227 @@ export interface FacilityRouteResult {
   calculationMethod: "OSRM_ROAD_NETWORK" | "GEODESIC_URBAN_MODEL";
 }
 
+// PBI 21 (KEL2-179..183): Perbandingan Total Biaya Kepemilikan (TCO) BBM vs EV Multi-Tahun
+export interface TcoCalculationInput {
+  ownershipYears: number;
+  dailyDistanceKm: number;
+  vehicleCategory?: VehicleCategory;
+
+  // Komponen BBM (ICE)
+  icePresetId?: string;
+  iceVehicleName?: string;
+  icePurchasePriceIdr: number;
+  iceKmPerLiter: number;
+  fuelPricePerLiter: number;
+  iceAnnualMaintenanceIdr: number;
+  iceAnnualTaxIdr: number;
+
+  // Komponen EV
+  evModelId?: string;
+  evVehicleName?: string;
+  evPurchasePriceIdr: number;
+  evIncentiveDiscountIdr?: number;
+  evIncentiveLabel?: string;
+  evConsumptionKwh100km: number;
+  homeTariffPerKwh: number;
+  spkluTariffPerKwh: number;
+  homeChargingPercentage: number;
+  evAnnualMaintenanceIdr: number;
+  evAnnualTaxIdr: number;
+  evBatteryScheme?: "BUYOUT" | "RENTAL";
+  evBatteryMonthlyRentalIdr?: number;
+  evBatteryReplacementCostIdr?: number;
+}
+
+export interface TcoComponentBreakdown {
+  key: string;
+  label: string;
+  description: string;
+  iceTotalIdr: number;
+  evTotalIdr: number;
+  differenceIdr: number; // iceTotalIdr - evTotalIdr (>0 berarti EV lebih hemat pada komponen ini)
+  iceSharePct: number;
+  evSharePct: number;
+}
+
+export interface TcoYearlyPoint {
+  year: number;
+  iceCumulativeIdr: number;
+  evCumulativeIdr: number;
+  cumulativeDifferenceIdr: number; // iceCumulativeIdr - evCumulativeIdr
+  evIsCheaper: boolean;
+}
+
+export interface TcoCalculationResult {
+  ownershipYears: number;
+  dailyDistanceKm: number;
+  annualDistanceKm: number;
+  totalDistanceKm: number;
+  iceVehicleName: string;
+  evVehicleName: string;
+  evIncentiveLabel: string | null;
+
+  // Ringkasan Total Biaya Kepemilikan (TCO)
+  ice: {
+    purchasePriceIdr: number;
+    annualEnergyCostIdr: number;
+    totalEnergyCostIdr: number;
+    annualMaintenanceIdr: number;
+    totalMaintenanceIdr: number;
+    annualTaxIdr: number;
+    totalTaxIdr: number;
+    annualOperationalIdr: number;
+    totalOperationalIdr: number;
+    totalCostIdr: number;
+    costPerYearIdr: number;
+    costPerMonthIdr: number;
+    costPerKmIdr: number;
+  };
+  ev: {
+    grossPurchasePriceIdr: number;
+    incentiveDiscountIdr: number;
+    netPurchasePriceIdr: number;
+    blendedTariffPerKwh: number;
+    annualEnergyCostIdr: number;
+    totalEnergyCostIdr: number;
+    annualMaintenanceIdr: number;
+    totalMaintenanceIdr: number;
+    annualTaxIdr: number;
+    totalTaxIdr: number;
+    batteryScheme: "BUYOUT" | "RENTAL";
+    batteryMonthlyRentalIdr: number;
+    annualBatteryCostIdr: number;
+    totalBatteryCostIdr: number;
+    annualOperationalIdr: number;
+    totalOperationalIdr: number;
+    totalCostIdr: number;
+    costPerYearIdr: number;
+    costPerMonthIdr: number;
+    costPerKmIdr: number;
+  };
+
+  // Selisih Total Biaya & Analisis Jangka Panjang
+  totalDifferenceIdr: number; // ice.totalCostIdr - ev.totalCostIdr (positif = EV lebih hemat)
+  absoluteDifferenceIdr: number;
+  savingsPercentage: number;
+  moreEconomicalOption: "EV" | "ICE" | "EQUAL";
+  annualOperationalSavingsIdr: number;
+  monthlyOperationalSavingsIdr: number;
+  initialPriceGapIdr: number; // ev.netPurchasePriceIdr - ice.purchasePriceIdr
+  breakEvenMonths: number | null;
+  breakEvenYear: number | null;
+  recommendationSummary: string;
+
+  // Rincian Transparan & Proyeksi Tahunan
+  components: TcoComponentBreakdown[];
+  yearlyProjection: TcoYearlyPoint[];
+}
+
+// PBI 22 (KEL2-184..188): Analisis Waktu Balik Modal (Payback Period / Break-Even Point) EV
+export type PaybackStatus =
+  | "IMMEDIATE"
+  | "ACHIEVED_WITHIN_PERIOD"
+  | "EXCEEDS_SIMULATION_PERIOD"
+  | "NEVER_RECOVERED";
+
+export type FinancialFeasibilityRating =
+  | "SANGAT_LAYAK"
+  | "LAYAK"
+  | "PERLU_PERTIMBANGAN"
+  | "TIDAK_LAYAK";
+
+export interface PaybackCalculationInput {
+  mode?: "VEHICLE" | "MANUAL";
+  simulationPeriodYears: number;
+
+  // Mode MANUAL (langsung memasukkan selisih investasi awal & penghematan berkala)
+  manualInitialGapIdr?: number;
+  manualMonthlySavingsIdr?: number;
+
+  // Mode VEHICLE (otomatis mengambil dari komponen BBM vs EV)
+  vehicleCategory?: VehicleCategory;
+  dailyDistanceKm?: number;
+  iceVehicleName?: string;
+  icePurchasePriceIdr?: number;
+  iceKmPerLiter?: number;
+  fuelPricePerLiter?: number;
+  iceAnnualMaintenanceIdr?: number;
+  iceAnnualTaxIdr?: number;
+
+  evVehicleName?: string;
+  evPurchasePriceIdr?: number;
+  evIncentiveDiscountIdr?: number;
+  evIncentiveLabel?: string;
+  evHomeChargerSetupCostIdr?: number;
+  evConsumptionKwh100km?: number;
+  homeTariffPerKwh?: number;
+  spkluTariffPerKwh?: number;
+  homeChargingPercentage?: number;
+  evAnnualMaintenanceIdr?: number;
+  evAnnualTaxIdr?: number;
+  evBatteryScheme?: "BUYOUT" | "RENTAL";
+  evBatteryMonthlyRentalIdr?: number;
+}
+
+export interface PaybackAssumptionItem {
+  key: string;
+  label: string;
+  value: string;
+  note?: string;
+}
+
+export interface PaybackTimelinePoint {
+  year: number;
+  month: number;
+  cumulativeSavingsIdr: number;
+  remainingGapIdr: number;
+  netBalanceIdr: number; // cumulativeSavingsIdr - initialInvestmentGapIdr
+  recoveryPct: number;
+  isRecovered: boolean;
+}
+
+export interface PaybackCalculationResult {
+  mode: "VEHICLE" | "MANUAL";
+  simulationPeriodYears: number;
+  simulationPeriodMonths: number;
+
+  // KEL2-184: Data Investasi Awal & Penghematan Berkala
+  iceInitialInvestmentIdr: number;
+  evGrossPurchasePriceIdr: number;
+  evIncentiveDiscountIdr: number;
+  evHomeChargerSetupCostIdr: number;
+  evNetInitialInvestmentIdr: number;
+  initialInvestmentGapIdr: number; // evNetInitialInvestmentIdr - iceInitialInvestmentIdr
+
+  iceMonthlyOperationalIdr: number;
+  evMonthlyOperationalIdr: number;
+  monthlySavingsIdr: number; // iceMonthlyOperationalIdr - evMonthlyOperationalIdr
+  annualSavingsIdr: number;
+
+  // KEL2-185, 186, 187: Hasil Waktu Balik Modal & Status Kelayakan
+  paybackStatus: PaybackStatus;
+  statusLabel: string;
+  statusDescription: string;
+  isAchievedWithinPeriod: boolean;
+  paybackMonthsExact: number | null;
+  paybackMonths: number | null;
+  paybackYearsExact: number | null;
+  paybackYearsPart: number | null;
+  paybackRemainingMonths: number | null;
+  paybackFormatted: string;
+
+  // Ringkasan Akhir Periode Simulasi
+  totalSavingsInPeriodIdr: number;
+  recoveryPercentageInPeriod: number;
+  remainingGapAtEndOfPeriodIdr: number;
+  netProfitAtEndOfPeriodIdr: number;
+  financialFeasibility: FinancialFeasibilityRating;
+  feasibilityLabel: string;
+  recommendationNote: string;
+
+  // KEL2-188: Rumus & Asumsi Perhitungan Transparan
+  formulaSummary: string;
+  assumptions: PaybackAssumptionItem[];
+  timeline: PaybackTimelinePoint[];
+}
+
