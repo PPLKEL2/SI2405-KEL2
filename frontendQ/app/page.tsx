@@ -329,6 +329,48 @@ export default function HomePage() {
                 Perbandingan instan pengeluaran BBM dan listrik pada rute tempuh harian, bulanan, dan tahunan.
               </p>
             </Link>
+
+            {/* Feature 7: PBI 17 Estimasi Degradasi Baterai EV */}
+            <Link
+              href="/kalkulator/degradasi-baterai"
+              className="group rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#2563EB] hover:shadow-xs"
+            >
+              <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#EEF5FF] text-[#2563EB]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="2" y="7" width="18" height="10" rx="2" ry="2" />
+                  <line x1="22" y1="11" x2="22" y2="13" />
+                  <line x1="6" y1="11" x2="6" y2="13" />
+                  <line x1="10" y1="11" x2="10" y2="13" />
+                </svg>
+              </div>
+              <h3 className="mt-3.5 font-heading text-sm font-bold text-slate-900 group-hover:text-[#2563EB]">
+                Estimasi degradasi baterai EV
+              </h3>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Proyeksikan penurunan kapasitas baterai (kWh) dan State of Health (SoH) dalam jangka panjang.
+              </p>
+            </Link>
+
+            {/* Feature 8: PBI 18 Estimasi Biaya Penggantian Baterai EV */}
+            <Link
+              href="/kalkulator/penggantian-baterai"
+              className="group rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#2563EB] hover:shadow-xs"
+            >
+              <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#EEF5FF] text-[#2563EB]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="2" y="7" width="18" height="10" rx="2" ry="2" />
+                  <line x1="22" y1="11" x2="22" y2="13" />
+                  <path d="M9 12h6" />
+                  <path d="M12 9v6" />
+                </svg>
+              </div>
+              <h3 className="mt-3.5 font-heading text-sm font-bold text-slate-900 group-hover:text-[#2563EB]">
+                Estimasi biaya penggantian baterai
+              </h3>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Perkirakan biaya penggantian baterai EV beserta alokasi cadangan tahunan/bulanan dengan satuan dan periode harga jelas.
+              </p>
+            </Link>
           </div>
         </div>
       </section>

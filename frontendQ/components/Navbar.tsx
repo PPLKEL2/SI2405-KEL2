@@ -59,6 +59,11 @@ export function Navbar() {
         <Link
           href="/"
           className="inline-flex items-center gap-2.5 font-heading text-[19px] font-extrabold tracking-tight text-slate-900"
+      <div className="flex h-16 w-full items-center justify-between gap-4 px-5 lg:px-8">
+        {/* Logo (Rata Kiri, sejajar dengan Sidebar) */}
+        <Link
+          href="/"
+          className="inline-flex shrink-0 items-center gap-2.5 font-heading text-[19px] font-extrabold tracking-tight text-slate-900"
         >
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#2563EB] text-white shadow-xs">
             <svg
@@ -82,6 +87,11 @@ export function Navbar() {
 
         {/* Desktop Navigation Links */}
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Menu navigasi">
+        {/* Desktop Navigation Links (Rata Tengah & Satu Baris) */}
+        <nav
+          className="hidden flex-1 items-center justify-center gap-1 lg:flex xl:gap-1.5"
+          aria-label="Menu navigasi"
+        >
           {roleNavLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
@@ -89,6 +99,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors ${
+                className={`whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-semibold transition-colors xl:px-3 ${
                   isActive
                     ? "bg-[#EEF5FF] text-[#2563EB]"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -106,6 +117,12 @@ export function Navbar() {
             <div className="flex items-center gap-3">
               <div className="hidden text-right sm:block">
                 <div className="flex items-center justify-end gap-1.5">
+        {/* Right CTA / User Status (Rata Kanan) */}
+        <div className="flex shrink-0 items-center gap-3">
+          {user ? (
+            <div className="flex items-center gap-3">
+              <div className="hidden text-right sm:block">
+                <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                   <span className="text-xs font-bold text-slate-900">{user.name}</span>
                   {roleLabel && (
                     <span

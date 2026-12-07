@@ -139,6 +139,35 @@ export default function MitraHargaLayananPage() {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    const rawPrice = String(priceIdr ?? "").trim();
+    if (!rawPrice) {
+      setErrorMsg("Harga layanan wajib diisi.");
+      return;
+    }
+    const parsedPrice = Number(rawPrice);
+    if (!Number.isFinite(parsedPrice)) {
+      setErrorMsg(
+        "Harga layanan tidak valid: harus berupa angka (tidak boleh berisi huruf/karakter)."
+      );
+      return;
+    }
+    if (parsedPrice <= 0 || parsedPrice > 10000000) {
+      setErrorMsg("Nilai tarif layanan harus berupa angka positif (> Rp 0).");
+      return;
+    }
+
+    if (!validFrom.trim()) {
+      setErrorMsg("Tanggal mulai berlaku wajib diisi.");
+      return;
+    }
+    if (validUntil.trim() && validUntil.trim() < validFrom.trim()) {
+      setErrorMsg(
+        "Tanggal berakhir tidak boleh lebih awal dari tanggal mulai berlaku."
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -147,6 +176,7 @@ export default function MitraHargaLayananPage() {
         serviceType,
         unit: serviceType === "CHARGING" ? "kWh" : "transaksi",
         priceIdr: Number(priceIdr),
+        priceIdr: parsedPrice,
         validFrom,
         validUntil: validUntil.trim() ? validUntil.trim() : null,
       };
@@ -242,6 +272,7 @@ export default function MitraHargaLayananPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Pilih Lokasi Fasilitas (SPKLU / SPBKLU) *
@@ -284,6 +315,8 @@ export default function MitraHargaLayananPage() {
                 </label>
                 <input
                   type="number"
+                  type="text"
+                  inputMode="numeric"
                   data-testid="service-tariff-price"
                   value={priceIdr}
                   onChange={(e) => setPriceIdr(e.target.value)}
