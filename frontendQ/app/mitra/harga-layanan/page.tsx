@@ -175,6 +175,7 @@ export default function MitraHargaLayananPage() {
         facilityId: Number(facilityId),
         serviceType,
         unit: serviceType === "CHARGING" ? "kWh" : "transaksi",
+        priceIdr: Number(priceIdr),
         priceIdr: parsedPrice,
         validFrom,
         validUntil: validUntil.trim() ? validUntil.trim() : null,
@@ -270,6 +271,7 @@ export default function MitraHargaLayananPage() {
             </div>
           )}
 
+          <form onSubmit={handleSubmit} className="space-y-3.5">
           <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -312,6 +314,7 @@ export default function MitraHargaLayananPage() {
                   Harga Layanan (Rp) *
                 </label>
                 <input
+                  type="number"
                   type="text"
                   inputMode="numeric"
                   data-testid="service-tariff-price"

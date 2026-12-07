@@ -2,6 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import { apiFetch, formatNumberId, formatRupiah } from "@/lib/api";
+import {
+  EV_SPEC_LIMITS,
+  describeLimit,
+  type EvSpecKey,
+} from "@/lib/ev-spec-limits";
 
 interface EvModelItem {
   id: string;
@@ -24,6 +29,12 @@ interface EvModelItem {
   isActive: boolean;
   updatedAt: string;
 }
+
+// Daya charger bawaan per kategori (harus berada di dalam rentang EV_SPEC_LIMITS).
+const CHARGER_DEFAULTS = {
+  Mobil: { acChargerKw: "7.4", dcChargerKw: "50" },
+  Motor: { acChargerKw: "0.8", dcChargerKw: "0" },
+} as const;
 
 const INITIAL_FORM = {
   brand: "",
@@ -114,11 +125,92 @@ export default function MitraKatalogPage() {
     });
   }
 
+  function handleCategoryChange(next: "Motor" | "Mobil") {
+    setFieldErrors({});
+    setForm((prev) => {
+      const old = CHARGER_DEFAULTS[prev.category];
+      const fresh = CHARGER_DEFAULTS[next];
+      return {
+        ...prev,
+        category: next,
+        // Ganti daya charger ke bawaan kategori baru hanya jika belum diubah manual.
+        acChargerKw:
+          prev.acChargerKw === old.acChargerKw ? fresh.acChargerKw : prev.acChargerKw,
+        dcChargerKw:
+          prev.dcChargerKw === old.dcChargerKw ? fresh.dcChargerKw : prev.dcChargerKw,
+      };
+    });
+  }
+
+  function validateSpecs(): Record<string, string> {
+    const errs: Record<string, string> = {};
+    const limits = EV_SPEC_LIMITS[form.category];
+    const kategori = form.category === "Motor" ? "motor listrik" : "mobil listrik";
+    (Object.keys(limits) as EvSpecKey[]).forEach((key) => {
+      const raw = String(form[key]).trim();
+      const num = Number(raw);
+      const lim = limits[key];
+      if (raw === "") {
+        errs[key] = `${lim.label} wajib diisi.`;
+      } else if (!Number.isFinite(num) || num < lim.min || num > lim.max) {
+        errs[key] = `${lim.label} untuk ${kategori} harus antara ${describeLimit(lim)}.`;
+      }
+    });
+    return errs;
+  }
+
+  function renderNumberField(key: EvSpecKey, label: string, testId: string) {
+    const lim = EV_SPEC_LIMITS[form.category][key];
+    const err = fieldErrors[key];
+    return (
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">
+          {label}
+        </label>
+        <input
+          type="number"
+          inputMode="decimal"
+          data-testid={testId}
+          min={lim.min}
+          max={lim.max}
+          step={lim.step}
+          value={form[key]}
+          onChange={(e) => {
+            setForm({ ...form, [key]: e.target.value });
+            if (fieldErrors[key]) {
+              setFieldErrors((prev) => {
+                const { [key]: _removed, ...rest } = prev;
+                return rest;
+              });
+            }
+          }}
+          placeholder={`${formatNumberId(lim.min, lim.min % 1 ? 1 : 0)} – ${formatNumberId(lim.max, 0)}`}
+          className={`w-full rounded-xl border px-3 py-2 text-sm text-slate-900 ${
+            err ? "border-red-400" : "border-slate-300"
+          }`}
+        />
+        <p className={`mt-1 text-[11px] ${err ? "text-red-600" : "text-slate-500"}`}>
+          {err || `Rentang: ${describeLimit(lim)}`}
+        </p>
+      </div>
+    );
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
     setFieldErrors({});
+
+    const specErrors = validateSpecs();
+    if (Object.keys(specErrors).length > 0) {
+      setFieldErrors(specErrors);
+      setErrorMsg(
+        "Ada isian spesifikasi yang di luar batas wajar. Periksa kolom yang ditandai merah."
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -240,6 +332,7 @@ export default function MitraKatalogPage() {
             </div>
           )}
 
+          <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -292,6 +385,7 @@ export default function MitraKatalogPage() {
                   data-testid="ev-form-category"
                   value={form.category}
                   onChange={(e) =>
+                    handleCategoryChange(e.target.value as "Motor" | "Mobil")
                     setForm({
                       ...form,
                       category: e.target.value as "Motor" | "Mobil",
@@ -302,6 +396,26 @@ export default function MitraKatalogPage() {
                   <option value="Mobil">Mobil Listrik</option>
                   <option value="Motor">Motor Listrik</option>
                 </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Batas isian menyesuaikan kategori.
+                </p>
+              </div>
+              {renderNumberField("otrPriceIdr", "Harga OTR (Rp) *", "ev-form-price")}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {renderNumberField("batteryKwh", "Kapasitas Baterai (kWh) *", "ev-form-battery")}
+              {renderNumberField("consumptionKwh100km", "Konsumsi (kWh / 100 km) *", "ev-form-consumption")}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {renderNumberField("wltpRangeKm", "Jarak Tempuh WLTP (km) *", "ev-form-range")}
+              {renderNumberField("motorPowerKw", "Daya Motor (kW) *", "ev-form-power")}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {renderNumberField("acChargerKw", "Daya Charger AC (kW) *", "ev-form-ac")}
+              {renderNumberField("dcChargerKw", "Fast Charging DC (kW, 0 = tidak ada) *", "ev-form-dc")}
               </div>
 
               <div>
