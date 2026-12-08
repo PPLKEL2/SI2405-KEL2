@@ -20,6 +20,7 @@ export function Navbar() {
     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+    { label: "Konsultasi", href: "/konsultasi" },
   ];
 
   const roleNavLinks =
