@@ -112,10 +112,40 @@ export function ConsultationResults({
             </div>
           </div>
 
-          {/* Pill Status Promo / Kecocokan Anggaran */}
-          <div className="mt-5 rounded-xl bg-[#EEF5FF] px-3.5 py-2.5 text-center text-xs font-bold text-[#2563EB]">
-            ✓ {recommendedEv.promoLabel || simulation.budgetFitLabel} ·{" "}
-            {simulation.budgetFitLabel}
+          {/* Pill Status Kecocokan Anggaran */}
+          <div
+            data-testid="konsultasi-budget-badge"
+            className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-center text-xs font-bold ${
+              simulation.isWithinBudget
+                ? "bg-[#EEF5FF] text-[#2563EB]"
+                : "bg-amber-50 text-amber-800"
+            }`}
+          >
+            {simulation.isWithinBudget && (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0"
+                aria-hidden="true"
+              >
+                <path d="M12 2v2" />
+                <path d="M8.5 3.5l1 1.5" />
+                <path d="M15.5 3.5l-1 1.5" />
+                <path d="M4 11h3v9H4z" />
+                <path d="M7 12l3.4-5.2a1.7 1.7 0 0 1 2.9 1.2V11h4.2a2 2 0 0 1 1.9 2.5l-1.3 5a2 2 0 0 1-1.9 1.5H7" />
+              </svg>
+            )}
+            <span>
+              {simulation.isWithinBudget
+                ? "Sudah sesuai dengan anggaran Anda"
+                : simulation.budgetFitLabel}
+            </span>
           </div>
         </div>
 
@@ -196,12 +226,12 @@ export function ConsultationResults({
       {!isAuthenticated ? (
         <div
           data-testid="konsultasi-locked-overlay"
-          className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8"
+          className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs"
         >
-          {/* Konten Blur Preview */}
+          {/* Konten Blur Preview di Latar Belakang */}
           <div
             aria-hidden="true"
-            className="pointer-events-none select-none space-y-4 opacity-50 blur-sm"
+            className="pointer-events-none absolute inset-0 select-none space-y-4 p-6 opacity-45 blur-sm sm:p-8"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-heading text-lg font-extrabold text-slate-900">
@@ -233,8 +263,8 @@ export function ConsultationResults({
             </div>
           </div>
 
-          {/* Overlay CTA Masuk */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 px-6 text-center backdrop-blur-[2px]">
+          {/* Overlay CTA Masuk (Normal Flow agar selalu muat rapi di dalam kotak) */}
+          <div className="relative z-10 flex flex-col items-center justify-center bg-white/75 px-6 py-8 text-center backdrop-blur-[2px] sm:px-8 sm:py-10">
             <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#EEF5FF] text-[#2563EB] shadow-xs">
               <svg
                 width="22"
@@ -253,7 +283,7 @@ export function ConsultationResults({
             <h3 className="mt-3 font-heading text-lg font-extrabold text-slate-900">
               Analisis Mendalam Tersedia Setelah Masuk
             </h3>
-            <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-600">
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-600">
               Buka rincian simulasi penghematan 1–5 tahun, rincian komponen listrik vs BBM, estimasi reduksi emisi CO₂, dan daftar alternatif EV terbaik untuk Anda. Jawaban konsultasi Anda tersimpan otomatis.
             </p>
             <Link
