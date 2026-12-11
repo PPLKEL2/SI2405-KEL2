@@ -1,4 +1,3 @@
-import type { VehicleCategory } from "../types/domain.js";
 import type {
   BatteryDegradationModelPreset,
   BatteryReplacementPricePreset,

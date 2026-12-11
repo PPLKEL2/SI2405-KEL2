@@ -262,6 +262,7 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
   }
   if (!address) errors.address = "Alamat fasilitas wajib diisi.";
   if (!operatingHours) errors.operatingHours = "Jam operasional wajib diisi.";
+  /* Legacy contact/lat/lon validation (replaced below)
   if (!contact) errors.contact = "Kontak fasilitas wajib diisi.";
   else if (!/^(?=.*\d)[0-9+()\-/\s]+$/.test(contact)) {
     errors.contact =
@@ -289,6 +290,8 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
     longitude > 180
   ) {
     errors.longitude = "Longitude harus berupa angka antara -180 s.d. 180.";
+  }
+  */
 
   const digitCount = (contact.match(/\d/g) || []).length;
   if (!contact) {
@@ -667,9 +670,12 @@ class FacilityRepository {
       errors.unit = `Satuan untuk ${serviceType} harus berupa ${unit}.`;
     }
 
+    /* Legacy priceIdr validation (replaced below)
     const priceIdr = Number(input.priceIdr);
     if (!Number.isFinite(priceIdr) || priceIdr <= 0) {
       errors.priceIdr = "Nilai tarif layanan harus berupa angka positif (> 0).";
+    }
+    */
     const rawPriceStr =
       input.priceIdr === undefined || input.priceIdr === null
         ? ""

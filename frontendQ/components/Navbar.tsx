@@ -22,6 +22,8 @@ export function Navbar() {
     { label: "Energi EV", href: "/kalkulator/energi-ev" },
     { label: "Charging Rumah", href: "/kalkulator/charging-rumah" },
     { label: "Jarak Tempuh", href: "/kalkulator/baterai-ev" },
+    { label: "Degradasi Baterai", href: "/kalkulator/degradasi-baterai" },
+    { label: "Ganti Baterai", href: "/kalkulator/penggantian-baterai" },
     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
@@ -56,11 +58,6 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-5 lg:px-8">
-        {/* Logo */}
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2.5 font-heading text-[19px] font-extrabold tracking-tight text-slate-900"
       <div className="flex h-16 w-full items-center justify-between gap-4 px-5 lg:px-8">
         {/* Logo (Rata Kiri, sejajar dengan Sidebar) */}
         <Link
@@ -87,8 +84,6 @@ export function Navbar() {
           </span>
         </Link>
 
-        {/* Desktop Navigation Links */}
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Menu navigasi">
         {/* Desktop Navigation Links (Rata Tengah & Satu Baris) */}
         <nav
           className="hidden flex-1 items-center justify-center gap-1 lg:flex xl:gap-1.5"
@@ -100,7 +95,6 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors ${
                 className={`whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-semibold transition-colors xl:px-3 ${
                   isActive
                     ? "bg-[#EEF5FF] text-[#2563EB]"
@@ -113,12 +107,6 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Right CTA / User Status */}
-        <div className="flex items-center gap-3">
-          {user ? (
-            <div className="flex items-center gap-3">
-              <div className="hidden text-right sm:block">
-                <div className="flex items-center justify-end gap-1.5">
         {/* Right CTA / User Status (Rata Kanan) */}
         <div className="flex shrink-0 items-center gap-3">
           {user ? (

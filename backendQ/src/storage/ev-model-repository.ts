@@ -238,6 +238,7 @@ export function validateEvModelInput(input: Partial<EvModelInput>): EvModelValid
 
   const dcBlank = input.dcChargerKw === undefined || input.dcChargerKw === "";
   const dcChargerKw = dcBlank ? 0 : checkRange("dcChargerKw", input.dcChargerKw);
+  /* Legacy global validation (replaced by per-category checkRange above)
   const otrPriceIdr = Number(input.otrPriceIdr);
   if (!Number.isFinite(otrPriceIdr) || otrPriceIdr < 1000000) {
     errors.otrPriceIdr = "Harga OTR wajib berupa angka minimal Rp 1.000.000.";
@@ -281,6 +282,7 @@ export function validateEvModelInput(input: Partial<EvModelInput>): EvModelValid
   if (!Number.isFinite(dcChargerKw) || dcChargerKw < 0) {
     errors.dcChargerKw = "Daya DC charger tidak boleh negatif.";
   }
+  */
 
   const serviceCostPerKmIdr =
     input.serviceCostPerKmIdr !== undefined && input.serviceCostPerKmIdr !== ""

@@ -66,6 +66,28 @@ export function AppShell({ children }: AppShellProps) {
       ),
     },
     {
+      label: "Degradasi Baterai",
+      href: "/kalkulator/degradasi-baterai",
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="23 18 13.5 8.5 8.5 13.5 1 6" />
+          <polyline points="17 18 23 18 23 12" />
+        </svg>
+      ),
+    },
+    {
+      label: "Ganti Baterai",
+      href: "/kalkulator/penggantian-baterai",
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="7" width="16" height="10" rx="2" ry="2" />
+          <line x1="22" y1="11" x2="22" y2="13" />
+          <path d="M10 10v4" />
+          <path d="M8 12h4" />
+        </svg>
+      ),
+    },
+    {
       label: "Katalog EV",
       href: "/katalog",
       icon: (
