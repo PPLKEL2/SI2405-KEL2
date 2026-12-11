@@ -2,12 +2,14 @@ import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../auth/security.js";
 import {
   calculateBatteryDegradation,
+  calculateBatteryFeasibility,
   calculateBatteryReplacementCost,
   calculateComparison,
   calculateEvEnergy,
   calculateFuelCost,
   calculateHomeCharging,
   calculateIceMaintenance,
+  calculateVehicleFinancing,
 } from "../calculations/sprint1-calculators.js";
 import {
   BATTERY_DEGRADATION_MODELS,
@@ -187,4 +189,101 @@ calculationsRouter.post(
   }
 );
 
+// PBI 20 (KEL2-174..178): Kalkulator Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV (Publik / Guest)
+calculationsRouter.post(
+  "/calculations/battery-feasibility",
+  (req: Request, res: Response) => {
+    const evModelId = String(req.body?.evModelId ?? "").trim();
+    if (!evModelId) {
+      res.status(400).json({
+        success: false,
+        error: "Kendaraan EV aktif dari katalog wajib dipilih.",
+        errors: { evModelId: "Kendaraan EV aktif dari katalog wajib dipilih." },
+      });
+      return;
+    }
 
+    const ev = evModelRepository.getById(evModelId);
+    if (!ev || !ev.isActive) {
+      res.status(404).json({
+        success: false,
+        error: "Kendaraan EV aktif tidak ditemukan di katalog.",
+        errors: { evModelId: "Kendaraan EV aktif tidak ditemukan di katalog." },
+      });
+      return;
+    }
+
+    const result = calculateBatteryFeasibility({
+      evModelId: ev.id,
+      evModelName: `${ev.brand} ${ev.modelName}`,
+      evCategory: ev.category,
+      batteryKwh: ev.batteryKwh,
+      consumptionKwh100km: ev.consumptionKwh100km,
+      tripDistanceKm: req.body?.tripDistanceKm,
+    });
+
+    if (!result.ok || !result.data) {
+      const firstErr =
+        Object.values(result.errors ?? {})[0] ||
+        "Parameter kecukupan baterai EV tidak valid.";
+      res.status(400).json({
+        success: false,
+        error: firstErr,
+        errors: result.errors,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: result.data,
+      timestamp: new Date().toISOString(),
+    });
+  }
+);
+
+
+
+
+// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV (Publik / Guest)
+calculationsRouter.post(
+  "/calculations/vehicle-financing",
+  (req: Request, res: Response) => {
+    const body = { ...(req.body ?? {}) };
+
+    // Jika harga tidak diisi manual tetapi unit katalog dipilih, ambil Harga OTR dari katalog aktif
+    if (body.evModelId) {
+      const ev = evModelRepository.getById(String(body.evModelId));
+      if (!ev || !ev.isActive) {
+        res.status(404).json({
+          success: false,
+          error: "Kendaraan EV aktif tidak ditemukan di katalog.",
+          errors: { evModelId: "Kendaraan EV aktif tidak ditemukan di katalog." },
+        });
+        return;
+      }
+      body.evModelName = `${ev.brand} ${ev.modelName}`;
+      if (body.vehiclePriceIdr === undefined || String(body.vehiclePriceIdr).trim() === "") {
+        body.vehiclePriceIdr = ev.otrPriceIdr;
+      }
+    }
+
+    const result = calculateVehicleFinancing(body);
+    if (!result.ok || !result.data) {
+      const firstErr =
+        Object.values(result.errors ?? {})[0] || "Parameter simulasi pembayaran tidak valid.";
+      res.status(400).json({
+        success: false,
+        error: firstErr,
+        errors: result.errors,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: result.data,
+      timestamp: new Date().toISOString(),
+    });
+  }
+);

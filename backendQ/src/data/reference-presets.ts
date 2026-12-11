@@ -1,4 +1,3 @@
-import type { VehicleCategory } from "../types/domain.js";
 import type {
   BatteryDegradationModelPreset,
   BatteryReplacementPricePreset,
@@ -269,3 +268,10 @@ export const BATTERY_REPLACEMENT_PRICE_PRESETS: BatteryReplacementPricePreset[] 
 
 
 
+
+// PBI 16: Parameter simulasi pembiayaan pembelian EV
+export const FINANCING_TENOR_OPTIONS_MONTHS = [12, 24, 36, 48, 60] as const;
+export const FINANCING_DEFAULT_INTEREST_RATE_PCT = 7;
+export const FINANCING_MAX_INTEREST_RATE_PCT = 30;
+export const FINANCING_MIN_VEHICLE_PRICE_IDR = 1_000_000;
+export const FINANCING_MAX_VEHICLE_PRICE_IDR = 5_000_000_000;

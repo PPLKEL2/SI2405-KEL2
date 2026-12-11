@@ -67,6 +67,7 @@ const handleRootExplorer = (req: Request, res: Response) => {
       { method: "POST", path: "/api/v1/calculations/ev-energy", desc: "Simulator konsumsi energi EV (PBI 07 / KEL2-62)" },
       { method: "POST", path: "/api/v1/calculations/comparison", desc: "Komparasi biaya bulanan BBM vs Listrik (PBI 08 / KEL2-72)" },
       { method: "POST", path: "/api/v1/calculations/battery-degradation", desc: "Estimasi penurunan kapasitas baterai EV (PBI 17 / KEL2-81)" },
+      { method: "POST", path: "/api/v1/calculations/vehicle-financing", desc: "Estimasi dana awal & cicilan pembelian EV (PBI 16 / KEL2-79)" },
       { method: "POST", path: "/api/v1/facilities/route-eta", desc: "Kalkulasi rute, jarak & durasi ke SPKLU (PBI 12)" },
     ],
     authEndpoints: [

@@ -248,7 +248,6 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
   sanitized?: Omit<EvFacility, "id" | "createdAt" | "updatedAt">;
 } {
   const errors: Record<string, string> = {};
-
   const name = String(input.name ?? "").trim();
   const category = String(input.category ?? "").trim() as FacilityCategory;
   const city = String(input.city ?? "").trim() || "Jakarta";
@@ -262,43 +261,11 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
   }
   if (!address) errors.address = "Alamat fasilitas wajib diisi.";
   if (!operatingHours) errors.operatingHours = "Jam operasional wajib diisi.";
-  if (!contact) errors.contact = "Kontak fasilitas wajib diisi.";
-  else if (!/^(?=.*\d)[0-9+()\-/\s]+$/.test(contact)) {
+  if (!contact) {
+    errors.contact = "Kontak fasilitas wajib diisi.";
+  } else if (!/^(?=.*\d)[0-9+()\-/\s]+$/.test(contact)) {
     errors.contact =
       "Kontak fasilitas hanya boleh berisi angka dan format telepon yang valid.";
-  }
-
-  const latitude = Number(input.latitude);
-  const longitude = Number(input.longitude);
-
-  if (
-    input.latitude === undefined ||
-    input.latitude === "" ||
-    !Number.isFinite(latitude) ||
-    latitude < -90 ||
-    latitude > 90
-  ) {
-    errors.latitude = "Latitude harus berupa angka antara -90 s.d. 90.";
-  }
-
-  if (
-    input.longitude === undefined ||
-    input.longitude === "" ||
-    !Number.isFinite(longitude) ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
-    errors.longitude = "Longitude harus berupa angka antara -180 s.d. 180.";
-
-  const digitCount = (contact.match(/\d/g) || []).length;
-  if (!contact) {
-    errors.contact = "Kontak layanan fasilitas wajib diisi.";
-  } else if (/[a-zA-Z]/.test(contact) || !/^(?=.*\d)[0-9+()\-/\s.]+$/.test(contact)) {
-    errors.contact =
-      "Kontak layanan tidak valid: hanya boleh berisi angka dan simbol telepon (+, -, (), /), tidak boleh berisi huruf.";
-  } else if (digitCount < 3 || digitCount > 20) {
-    errors.contact =
-      "Kontak layanan harus memiliki minimal 3 digit dan maksimal 20 digit angka.";
   }
 
   const rawLatStr =
@@ -667,9 +634,6 @@ class FacilityRepository {
       errors.unit = `Satuan untuk ${serviceType} harus berupa ${unit}.`;
     }
 
-    const priceIdr = Number(input.priceIdr);
-    if (!Number.isFinite(priceIdr) || priceIdr <= 0) {
-      errors.priceIdr = "Nilai tarif layanan harus berupa angka positif (> 0).";
     const rawPriceStr =
       input.priceIdr === undefined || input.priceIdr === null
         ? ""

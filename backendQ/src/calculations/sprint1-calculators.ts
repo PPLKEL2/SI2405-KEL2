@@ -4,6 +4,8 @@ import type {
   BatteryReplacementCostInput,
   BatteryReplacementCostResult,
   BatteryYearlyProjectionPoint,
+  BatteryFeasibilityInput,
+  BatteryFeasibilityResult,
   ComparisonInput,
   ComparisonResult,
   EvEnergyInput,
@@ -19,12 +21,19 @@ import type {
   IceMaintenanceResult,
   MaintenanceComponentItem,
   MaintenanceComparisonData,
+  VehicleFinancingInput,
+  VehicleFinancingResult,
 } from "../types/domain.js";
 import {
   BATTERY_DEGRADATION_MODELS,
   BATTERY_REPLACEMENT_PRICE_PRESETS,
   ICE_VEHICLE_PRESETS,
   EV_MAINTENANCE_PRESETS,
+  FINANCING_DEFAULT_INTEREST_RATE_PCT,
+  FINANCING_MAX_INTEREST_RATE_PCT,
+  FINANCING_MAX_VEHICLE_PRICE_IDR,
+  FINANCING_MIN_VEHICLE_PRICE_IDR,
+  FINANCING_TENOR_OPTIONS_MONTHS,
 } from "../data/reference-presets.js";
 
 // PBI 01: Kalkulator Biaya BBM Kendaraan Konvensional
@@ -793,4 +802,387 @@ export function calculateHomeCharging(input: Partial<HomeChargingInput>): {
   };
 }
 
+// PBI 17 (KEL2-81): Estimasi degradasi kapasitas baterai EV
+export function calculateBatteryDegradation(input: Partial<BatteryDegradationInput>): {
+  ok: boolean;
+  data?: BatteryDegradationResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+  const parseNumber = (raw: unknown): number =>
+    typeof raw === "string" && /^\d+([.,]\d+)?$/.test(raw.trim())
+      ? Number(raw.trim().replace(",", "."))
+      : typeof raw === "number"
+      ? raw
+      : NaN;
 
+  const initialCapacityKwh = parseNumber(input.initialCapacityKwh);
+  if (!Number.isFinite(initialCapacityKwh) || initialCapacityKwh < 1 || initialCapacityKwh > 500) {
+    errors.initialCapacityKwh = "Kapasitas awal baterai wajib berupa angka antara 1 s.d. 500 kWh.";
+  }
+
+  const projectionYears = parseNumber(input.projectionYears);
+  if (!Number.isInteger(projectionYears) || projectionYears < 1 || projectionYears > 20) {
+    errors.projectionYears = "Periode proyeksi wajib berupa bilangan bulat antara 1 s.d. 20 tahun.";
+  }
+
+  let initialRangeKm: number | undefined;
+  if (input.initialRangeKm !== undefined && input.initialRangeKm !== "") {
+    initialRangeKm = parseNumber(input.initialRangeKm);
+    if (!Number.isFinite(initialRangeKm) || initialRangeKm <= 0) {
+      errors.initialRangeKm = "Jarak tempuh awal baterai wajib berupa angka lebih besar dari 0 km.";
+    }
+  }
+
+  const model = BATTERY_DEGRADATION_MODELS.find((item) => item.id === input.degradationModelId);
+  if (!model) {
+    errors.degradationModelId = "Model degradasi baterai tidak valid.";
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const projectedSohPercentage = Number(
+    Math.max(0, 100 - model!.annualDegradationRatePct * projectionYears).toFixed(1)
+  );
+  const projectedCapacityKwh = Number(
+    (initialCapacityKwh * projectedSohPercentage / 100).toFixed(2)
+  );
+  const capacityLossKwh = Number((initialCapacityKwh - projectedCapacityKwh).toFixed(2));
+  const projectedRangeKm =
+    initialRangeKm === undefined
+      ? undefined
+      : Number((initialRangeKm * projectedSohPercentage / 100).toFixed(1));
+  const healthStatus =
+    projectedSohPercentage >= 85
+      ? "OPTIMAL"
+      : projectedSohPercentage >= 70
+      ? "MODERATE"
+      : "BELOW_WARRANTY";
+  const yearlyProjections: BatteryYearlyProjectionPoint[] = [];
+  for (let year = 0; year <= projectionYears; year++) {
+    const sohPercentage = Number(
+      Math.max(0, 100 - model!.annualDegradationRatePct * year).toFixed(1)
+    );
+    yearlyProjections.push({
+      year,
+      sohPercentage,
+      capacityKwh: Number((initialCapacityKwh * sohPercentage / 100).toFixed(2)),
+      rangeKm:
+        initialRangeKm === undefined
+          ? undefined
+          : Number((initialRangeKm * sohPercentage / 100).toFixed(1)),
+    });
+  }
+
+  return {
+    ok: true,
+    data: {
+      initialCapacityKwh,
+      degradationModelId: model!.id,
+      degradationModelName: model!.name,
+      annualDegradationRatePct: model!.annualDegradationRatePct,
+      projectionYears,
+      projectedCapacityKwh,
+      capacityLossKwh,
+      projectedSohPercentage,
+      projectedRangeKm,
+      healthStatus,
+      yearlyProjections,
+      isEstimate: true,
+      estimationDisclaimer: "Nilai ini merupakan estimasi dan dapat berbeda berdasarkan pola penggunaan.",
+    },
+  };
+}
+
+// PBI 18 (KEL2-80): Estimasi biaya penggantian baterai EV
+export function calculateBatteryReplacementCost(input: Partial<BatteryReplacementCostInput>): {
+  ok: boolean;
+  data?: BatteryReplacementCostResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+  const parseNumber = (raw: unknown): number =>
+    typeof raw === "string" && /^\d+([.,]\d+)?$/.test(raw.trim())
+      ? Number(raw.trim().replace(",", "."))
+      : typeof raw === "number"
+      ? raw
+      : NaN;
+
+  const batteryCapacityKwh = parseNumber(input.batteryCapacityKwh);
+  if (!Number.isFinite(batteryCapacityKwh) || batteryCapacityKwh < 1 || batteryCapacityKwh > 500) {
+    errors.batteryCapacityKwh = "Kapasitas baterai wajib berupa angka antara 1 s.d. 500 kWh.";
+  }
+
+  const preset = BATTERY_REPLACEMENT_PRICE_PRESETS.find((item) => item.id === input.pricePresetId);
+  if (!preset) errors.pricePresetId = "Parameter harga penggantian baterai tidak valid.";
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  let pricePerKwhIdr = preset!.pricePerKwhIdr;
+  if (input.customPricePerKwhIdr !== undefined && input.customPricePerKwhIdr !== "") {
+    pricePerKwhIdr = parseNumber(input.customPricePerKwhIdr);
+    if (!Number.isFinite(pricePerKwhIdr) || pricePerKwhIdr < 100000 || pricePerKwhIdr > 20000000) {
+      errors.customPricePerKwhIdr = "Harga kustom wajib berupa angka antara Rp 100.000 s.d. Rp 20.000.000/kWh.";
+    }
+  }
+
+  let installationFeeIdr = preset!.installationFeeIdr;
+  if (input.customInstallationFeeIdr !== undefined && input.customInstallationFeeIdr !== "") {
+    installationFeeIdr = parseNumber(input.customInstallationFeeIdr);
+    if (!Number.isFinite(installationFeeIdr) || installationFeeIdr < 0 || installationFeeIdr > 50000000) {
+      errors.customInstallationFeeIdr = "Biaya instalasi wajib berupa angka antara Rp 0 s.d. Rp 50.000.000.";
+    }
+  }
+
+  const horizonYears =
+    input.horizonYears === undefined || input.horizonYears === ""
+      ? preset!.estimatedLifespanYears
+      : parseNumber(input.horizonYears);
+  if (!Number.isInteger(horizonYears) || horizonYears < 1 || horizonYears > 20) {
+    errors.horizonYears = "Periode perencanaan wajib berupa bilangan bulat antara 1 s.d. 20 tahun.";
+  }
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const packCostIdr = Math.round(batteryCapacityKwh * pricePerKwhIdr);
+  const totalEstimatedCostIdr = packCostIdr + installationFeeIdr;
+  const annualReserveCostIdr = Math.round(totalEstimatedCostIdr / horizonYears);
+  const monthlyReserveCostIdr = Math.round(totalEstimatedCostIdr / (horizonYears * 12));
+
+  return {
+    ok: true,
+    data: {
+      batteryCapacityKwh,
+      pricePresetId: preset!.id,
+      pricePresetName: preset!.name,
+      pricePerKwhIdr,
+      installationFeeIdr,
+      packCostIdr,
+      totalEstimatedCostIdr,
+      horizonYears,
+      annualReserveCostIdr,
+      monthlyReserveCostIdr,
+      currencyUnit: "IDR (Rupiah)",
+      priceUnitLabel: "Rp/kWh",
+      referencePeriod: preset!.referencePeriod,
+      horizonPeriodLabel: `${horizonYears} Tahun`,
+      isEstimate: true,
+      estimationBadgeLabel: "Estimasi",
+      estimationDisclaimer: "Estimasi biaya dapat berubah mengikuti harga pasar dan kondisi baterai.",
+    },
+  };
+}
+
+// PBI 20 (KEL2-174..178): Kalkulator Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV
+export function calculateBatteryFeasibility(input: Partial<BatteryFeasibilityInput>): {
+  ok: boolean;
+  data?: BatteryFeasibilityResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+
+  const evModelId = String(input.evModelId ?? "").trim();
+  if (!evModelId) {
+    errors.evModelId = "Kendaraan EV aktif dari katalog wajib dipilih.";
+  }
+
+  const rawTrip = input.tripDistanceKm;
+  const tripDistanceKm =
+    rawTrip !== undefined && String(rawTrip).trim() !== "" ? Number(rawTrip) : NaN;
+  if (!Number.isFinite(tripDistanceKm) || tripDistanceKm <= 0 || tripDistanceKm > 5000) {
+    errors.tripDistanceKm = "Jarak perjalanan wajib diisi angka lebih besar dari 0 km (maks. 5.000 km).";
+  }
+
+  const batteryKwh = Number(input.batteryKwh);
+  if (!Number.isFinite(batteryKwh) || batteryKwh <= 0) {
+    errors.batteryKwh = "Data kapasitas baterai kendaraan tidak tersedia atau tidak valid di katalog.";
+  }
+
+  const consumptionKwh100km = Number(input.consumptionKwh100km);
+  if (!Number.isFinite(consumptionKwh100km) || consumptionKwh100km <= 0) {
+    errors.consumptionKwh100km =
+      "Data konsumsi energi kendaraan tidak tersedia atau tidak valid di katalog.";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  const EPSILON = 1e-9;
+  const rawEnergyNeededKwh = (tripDistanceKm * consumptionKwh100km) / 100;
+  const rawEstimatedMaxRangeKm = (batteryKwh / consumptionKwh100km) * 100;
+  // ponytail: EPSILON guards IEEE-754 rounding so exact boundary (energy == battery) stays "Cukup"
+  const isSufficient = rawEnergyNeededKwh <= batteryKwh + EPSILON;
+
+  const rawRemainingBatteryKwh = isSufficient ? Math.max(0, batteryKwh - rawEnergyNeededKwh) : 0;
+  const rawRemainingRangeKm = isSufficient
+    ? Math.max(0, rawEstimatedMaxRangeKm - tripDistanceKm)
+    : 0;
+  const rawEnergyDeficitKwh = isSufficient ? 0 : Math.max(0, rawEnergyNeededKwh - batteryKwh);
+  const rawDistanceDeficitKm = isSufficient
+    ? 0
+    : Math.max(0, tripDistanceKm - rawEstimatedMaxRangeKm);
+
+  const batteryUsedPercentage = Number(((rawEnergyNeededKwh / batteryKwh) * 100).toFixed(1));
+  const estimatedRemainingPercentage = isSufficient
+    ? Number(((rawRemainingBatteryKwh / batteryKwh) * 100).toFixed(1))
+    : 0;
+
+  const energyNeededKwh = Number(rawEnergyNeededKwh.toFixed(3));
+  const estimatedMaxRangeKm = Number(rawEstimatedMaxRangeKm.toFixed(1));
+  const estimatedRemainingBatteryKwh = Number(rawRemainingBatteryKwh.toFixed(3));
+  const estimatedRemainingRangeKm = Number(rawRemainingRangeKm.toFixed(1));
+  const energyDeficitKwh = Number(rawEnergyDeficitKwh.toFixed(3));
+  const distanceDeficitKm = Number(rawDistanceDeficitKm.toFixed(1));
+
+  const status = isSufficient ? "CUKUP" : "TIDAK_CUKUP";
+  const statusLabel = isSufficient ? "Cukup" : "Tidak cukup";
+  const evModelName = input.evModelName || evModelId;
+
+  const explanation = isSufficient
+    ? `Dengan asumsi baterai penuh (100% / ${batteryKwh} kWh), kebutuhan energi sebesar ${energyNeededKwh} kWh untuk jarak ${tripDistanceKm} km masih dapat dipenuhi dengan estimasi sisa kapasitas ${estimatedRemainingBatteryKwh} kWh (${estimatedRemainingPercentage}%) dan estimasi sisa jarak tempuh ${estimatedRemainingRangeKm} km.`
+    : `Dengan asumsi baterai penuh (100% / ${batteryKwh} kWh), kebutuhan energi sebesar ${energyNeededKwh} kWh untuk jarak ${tripDistanceKm} km melampaui kapasitas baterai sebesar ${energyDeficitKwh} kWh (kurang estimasi jarak ${distanceDeficitKm} km). Perlu pengisian ulang di tengah perjalanan.`;
+
+  return {
+    ok: true,
+    data: {
+      evModelId,
+      evModelName,
+      evCategory: input.evCategory,
+      tripDistanceKm: Number(tripDistanceKm.toFixed(2)),
+      batteryKwh: Number(batteryKwh.toFixed(2)),
+      consumptionKwh100km: Number(consumptionKwh100km.toFixed(2)),
+      assumptionLabel: "Asumsi awal: kapasitas baterai penuh (100%). Nilai jarak tempuh dan sisa kapasitas bersifat estimasi.",
+      energyNeededKwh,
+      batteryUsedPercentage,
+      estimatedMaxRangeKm,
+      estimatedRemainingBatteryKwh,
+      estimatedRemainingPercentage,
+      estimatedRemainingRangeKm,
+      energyDeficitKwh,
+      distanceDeficitKm,
+      isSufficient,
+      status,
+      statusLabel,
+      explanation,
+    },
+  };
+}
+
+
+
+
+
+// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV
+
+/**
+ * Parser angka ketat untuk input uang/persen. Mendukung "250000000", "250.000.000",
+ * "Rp 250.000.000" dan desimal koma ("7,5"). Menolak huruf, notasi ilmiah ("1e2") dan string kosong.
+ */
+function parseStrictNumber(raw: unknown): number {
+  if (raw === undefined || raw === null) return NaN;
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : NaN;
+  let text = String(raw).trim().replace(/^rp\.?\s*/i, "").replace(/\s+/g, "");
+  if (text === "") return NaN;
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) {
+    text = text.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d+(,\d+)?$/.test(text)) {
+    text = text.replace(",", ".");
+  } else if (!/^\d+(\.\d+)?$/.test(text)) {
+    return NaN;
+  }
+  return Number(text);
+}
+
+export function calculateVehicleFinancing(input: Partial<VehicleFinancingInput>): {
+  ok: boolean;
+  data?: VehicleFinancingResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+  const formatIdr = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+
+  // Subtask 3: validasi harga kendaraan
+  const price = parseStrictNumber(input.vehiclePriceIdr);
+  if (input.vehiclePriceIdr === undefined || String(input.vehiclePriceIdr).trim() === "") {
+    errors.vehiclePriceIdr = "Harga kendaraan wajib diisi.";
+  } else if (!Number.isFinite(price)) {
+    errors.vehiclePriceIdr = "Harga kendaraan harus berupa angka (contoh: 250000000).";
+  } else if (price < FINANCING_MIN_VEHICLE_PRICE_IDR) {
+    errors.vehiclePriceIdr = `Harga kendaraan minimal ${formatIdr(FINANCING_MIN_VEHICLE_PRICE_IDR)}.`;
+  } else if (price > FINANCING_MAX_VEHICLE_PRICE_IDR) {
+    errors.vehiclePriceIdr = `Harga kendaraan maksimal ${formatIdr(FINANCING_MAX_VEHICLE_PRICE_IDR)}.`;
+  }
+
+  // Validasi uang muka (boleh 0, wajib lebih kecil dari harga kendaraan)
+  const downPayment = parseStrictNumber(input.downPaymentIdr);
+  if (input.downPaymentIdr === undefined || String(input.downPaymentIdr).trim() === "") {
+    errors.downPaymentIdr = "Uang muka wajib diisi (isi 0 jika tanpa uang muka).";
+  } else if (!Number.isFinite(downPayment)) {
+    errors.downPaymentIdr = "Uang muka harus berupa angka (contoh: 50000000).";
+  } else if (downPayment < 0) {
+    errors.downPaymentIdr = "Uang muka tidak boleh negatif.";
+  } else if (!errors.vehiclePriceIdr && downPayment >= price) {
+    errors.downPaymentIdr = "Uang muka harus lebih kecil dari harga kendaraan.";
+  }
+
+  // Validasi tenor (hanya pilihan yang tersedia)
+  const tenorRaw = parseStrictNumber(input.tenorMonths);
+  const tenorOptions = FINANCING_TENOR_OPTIONS_MONTHS as readonly number[];
+  if (input.tenorMonths === undefined || String(input.tenorMonths).trim() === "") {
+    errors.tenorMonths = "Tenor pembayaran wajib dipilih.";
+  } else if (!Number.isFinite(tenorRaw) || !tenorOptions.includes(tenorRaw)) {
+    errors.tenorMonths = `Tenor harus salah satu dari: ${tenorOptions.join(", ")} bulan.`;
+  }
+
+  // Validasi bunga (opsional)
+  let ratePct = FINANCING_DEFAULT_INTEREST_RATE_PCT;
+  const rateProvided =
+    input.annualInterestRatePct !== undefined && String(input.annualInterestRatePct).trim() !== "";
+  if (rateProvided) {
+    ratePct = parseStrictNumber(input.annualInterestRatePct);
+    if (!Number.isFinite(ratePct) || ratePct < 0 || ratePct > FINANCING_MAX_INTEREST_RATE_PCT) {
+      errors.annualInterestRatePct = `Bunga per tahun harus berupa angka 0 sampai ${FINANCING_MAX_INTEREST_RATE_PCT}%.`;
+    }
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  // Subtask 4: perhitungan estimasi cicilan (bunga flat)
+  const tenorMonths = tenorRaw;
+  const tenorYears = tenorMonths / 12;
+  const principal = Math.round(price) - Math.round(downPayment);
+  const interestTotalRaw = principal * (ratePct / 100) * tenorYears;
+  const monthlyInstallmentIdr = Math.ceil((principal + interestTotalRaw) / tenorMonths);
+  const totalLoanPaymentIdr = monthlyInstallmentIdr * tenorMonths;
+  const totalInterestIdr = totalLoanPaymentIdr - principal;
+  const downPaymentIdr = Math.round(downPayment);
+  const vehiclePriceIdr = Math.round(price);
+  const totalPaidIdr = downPaymentIdr + totalLoanPaymentIdr;
+  const downPaymentPercentage = Number(((downPaymentIdr / vehiclePriceIdr) * 100).toFixed(1));
+  const evModelName = input.evModelName?.trim() || undefined;
+
+  return {
+    ok: true,
+    data: {
+      evModelId: input.evModelId ? String(input.evModelId) : undefined,
+      evModelName,
+      vehiclePriceIdr,
+      downPaymentIdr,
+      downPaymentPercentage,
+      loanPrincipalIdr: principal,
+      tenorMonths,
+      tenorYears: Number(tenorYears.toFixed(2)),
+      annualInterestRatePct: Number(ratePct.toFixed(2)),
+      interestMethodLabel: "Bunga flat per tahun",
+      totalInterestIdr,
+      totalLoanPaymentIdr,
+      monthlyInstallmentIdr,
+      initialFundsIdr: downPaymentIdr,
+      totalPaidIdr,
+      assumptionLabel:
+        "Estimasi menggunakan bunga flat dan belum termasuk biaya administrasi, asuransi, pajak, atau biaya lain dari lembaga pembiayaan.",
+      explanation: `Dana awal yang perlu disiapkan ${formatIdr(downPaymentIdr)} (${downPaymentPercentage}% dari harga). Sisa pembiayaan ${formatIdr(principal)} dicicil ${tenorMonths} bulan dengan bunga flat ${Number(ratePct.toFixed(2))}% per tahun, sehingga estimasi cicilan ${formatIdr(monthlyInstallmentIdr)} per bulan.`,
+    },
+  };
+}

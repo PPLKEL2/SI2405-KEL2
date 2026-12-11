@@ -449,4 +449,160 @@ export interface HomeChargingResult {
   estimatedChargingCostIdr: number;
 }
 
+// PBI 17: Estimasi degradasi baterai
+export interface BatteryDegradationModelPreset {
+  id: string;
+  name: string;
+  chemistry: string;
+  annualDegradationRatePct: number;
+  warrantyThresholdSohPct: number;
+  usageProfile: string;
+  description: string;
+}
 
+export interface BatteryDegradationInput {
+  initialCapacityKwh: number | string;
+  degradationModelId: string;
+  projectionYears: number | string;
+  initialRangeKm?: number | string;
+}
+
+export interface BatteryYearlyProjectionPoint {
+  year: number;
+  sohPercentage: number;
+  capacityKwh: number;
+  rangeKm?: number;
+}
+
+export type BatteryHealthStatus = "OPTIMAL" | "MODERATE" | "BELOW_WARRANTY";
+
+export interface BatteryDegradationResult {
+  initialCapacityKwh: number;
+  degradationModelId: string;
+  degradationModelName: string;
+  annualDegradationRatePct: number;
+  projectionYears: number;
+  projectedCapacityKwh: number;
+  capacityLossKwh: number;
+  projectedSohPercentage: number;
+  projectedRangeKm?: number;
+  healthStatus: BatteryHealthStatus;
+  yearlyProjections: BatteryYearlyProjectionPoint[];
+  isEstimate: boolean;
+  estimationDisclaimer: string;
+}
+
+// PBI 18: Estimasi biaya penggantian baterai
+export interface BatteryReplacementPricePreset {
+  id: string;
+  name: string;
+  chemistry: string;
+  vehicleCategory: VehicleCategory | "Semua";
+  pricePerKwhIdr: number;
+  installationFeeIdr: number;
+  unitLabel: string;
+  referencePeriod: string;
+  warrantyYears: number;
+  estimatedLifespanYears: number;
+  description: string;
+}
+
+export interface BatteryReplacementCostInput {
+  batteryCapacityKwh: number | string;
+  pricePresetId: string;
+  customPricePerKwhIdr?: number | string;
+  customInstallationFeeIdr?: number | string;
+  horizonYears?: number | string;
+}
+
+export interface BatteryReplacementCostResult {
+  batteryCapacityKwh: number;
+  pricePresetId: string;
+  pricePresetName: string;
+  pricePerKwhIdr: number;
+  installationFeeIdr: number;
+  packCostIdr: number;
+  totalEstimatedCostIdr: number;
+  horizonYears: number;
+  annualReserveCostIdr: number;
+  monthlyReserveCostIdr: number;
+  currencyUnit: string;
+  priceUnitLabel: string;
+  referencePeriod: string;
+  horizonPeriodLabel: string;
+  isEstimate: boolean;
+  estimationBadgeLabel: string;
+  estimationDisclaimer: string;
+}
+
+// PBI 20 (KEL2-174..178): Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV
+export type BatteryFeasibilityStatus = "CUKUP" | "TIDAK_CUKUP";
+
+export interface BatteryFeasibilityInput {
+  evModelId: string;
+  tripDistanceKm: number;
+  evModelName?: string;
+  evCategory?: VehicleCategory;
+  batteryKwh: number;
+  consumptionKwh100km: number;
+}
+
+export interface BatteryFeasibilityResult {
+  evModelId: string;
+  evModelName: string;
+  evCategory?: VehicleCategory;
+  tripDistanceKm: number;
+  batteryKwh: number;
+  consumptionKwh100km: number;
+  assumptionLabel: string;
+  energyNeededKwh: number;
+  batteryUsedPercentage: number;
+  estimatedMaxRangeKm: number;
+  estimatedRemainingBatteryKwh: number;
+  estimatedRemainingPercentage: number;
+  estimatedRemainingRangeKm: number;
+  energyDeficitKwh: number;
+  distanceDeficitKm: number;
+  isSufficient: boolean;
+  status: BatteryFeasibilityStatus;
+  statusLabel: "Cukup" | "Tidak cukup";
+  explanation: string;
+}
+
+
+
+
+// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV
+export type VehicleFinancingTenorMonths = 12 | 24 | 36 | 48 | 60;
+
+export interface VehicleFinancingInput {
+  vehiclePriceIdr: number;
+  downPaymentIdr: number;
+  tenorMonths: number;
+  /** Bunga flat per tahun dalam persen (opsional, default 7%). 0 = cicilan tanpa bunga. */
+  annualInterestRatePct?: number;
+  evModelId?: string;
+  evModelName?: string;
+}
+
+export interface VehicleFinancingResult {
+  evModelId?: string;
+  evModelName?: string;
+  vehiclePriceIdr: number;
+  downPaymentIdr: number;
+  downPaymentPercentage: number;
+  loanPrincipalIdr: number;
+  tenorMonths: number;
+  tenorYears: number;
+  annualInterestRatePct: number;
+  interestMethodLabel: string;
+  totalInterestIdr: number;
+  totalLoanPaymentIdr: number;
+  monthlyInstallmentIdr: number;
+  /** Dana awal yang harus disiapkan di muka (uang muka). */
+  initialFundsIdr: number;
+  /** Total seluruh pengeluaran: uang muka + total cicilan. */
+  totalPaidIdr: number;
+  assumptionLabel: string;
+  explanation: string;
+}

@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Server } from "node:http";
 import { app } from "../index.js";
+import { calculateBatteryFeasibility } from "../calculations/sprint1-calculators.js";
 import { evModelRepository } from "../storage/ev-model-repository.js";
 import { facilityRepository } from "../storage/facility-repository.js";
 import { energyTariffRepository } from "../storage/energy-tariff-repository.js";
@@ -611,5 +612,100 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
       },
     });
     assert.equal(badRes.status, 400);
+  });
+
+  test("PBI 20 (KEL2-174..178): Kecukupan Kapasitas Baterai EV, Kasus Batas, & Validasi Data Katalog", async () => {
+    // 1. Skenario Normal Cukup (Publik / Guest tanpa login): Gesits G1 DLX (2.88 kWh, 3.0 kWh/100km), jarak 50 km
+    const okRes = await apiRequest("/calculations/battery-feasibility", {
+      method: "POST",
+      body: {
+        evModelId: "ev-gesits-g1",
+        tripDistanceKm: 50,
+      },
+    });
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.data.data.batteryKwh, 2.88);
+    assert.equal(okRes.data.data.consumptionKwh100km, 3);
+    assert.equal(okRes.data.data.energyNeededKwh, 1.5);
+    assert.equal(okRes.data.data.estimatedRemainingBatteryKwh, 1.38);
+    assert.equal(okRes.data.data.estimatedMaxRangeKm, 96);
+    assert.equal(okRes.data.data.estimatedRemainingRangeKm, 46);
+    assert.equal(okRes.data.data.status, "CUKUP");
+    assert.equal(okRes.data.data.statusLabel, "Cukup");
+    assert.equal(okRes.data.data.isSufficient, true);
+
+    // 2. Kasus Batas Tepat Sama (kebutuhan energi == kapasitas baterai): 96 km * 3.0 / 100 = 2.88 kWh -> "Cukup"
+    const exactBoundaryRes = await apiRequest("/calculations/battery-feasibility", {
+      method: "POST",
+      body: {
+        evModelId: "ev-gesits-g1",
+        tripDistanceKm: 96,
+      },
+    });
+    assert.equal(exactBoundaryRes.status, 200);
+    assert.equal(exactBoundaryRes.data.data.energyNeededKwh, 2.88);
+    assert.equal(exactBoundaryRes.data.data.estimatedRemainingBatteryKwh, 0);
+    assert.equal(exactBoundaryRes.data.data.estimatedRemainingRangeKm, 0);
+    assert.equal(exactBoundaryRes.data.data.status, "CUKUP");
+    assert.equal(exactBoundaryRes.data.data.statusLabel, "Cukup");
+    assert.equal(exactBoundaryRes.data.data.isSufficient, true);
+
+    // 3. Kasus Batas Sedikit Melebihi Kapasitas: 96.1 km * 3.0 / 100 = 2.883 kWh > 2.88 kWh -> "Tidak cukup"
+    const slightExceedRes = await apiRequest("/calculations/battery-feasibility", {
+      method: "POST",
+      body: {
+        evModelId: "ev-gesits-g1",
+        tripDistanceKm: 96.1,
+      },
+    });
+    assert.equal(slightExceedRes.status, 200);
+    assert.equal(slightExceedRes.data.data.energyNeededKwh, 2.883);
+    assert.equal(slightExceedRes.data.data.estimatedRemainingBatteryKwh, 0);
+    assert.equal(slightExceedRes.data.data.energyDeficitKwh, 0.003);
+    assert.equal(slightExceedRes.data.data.distanceDeficitKm, 0.1);
+    assert.equal(slightExceedRes.data.data.status, "TIDAK_CUKUP");
+    assert.equal(slightExceedRes.data.data.statusLabel, "Tidak cukup");
+    assert.equal(slightExceedRes.data.data.isSufficient, false);
+
+    // 4. Validasi jarak kosong, nol, dan negatif -> 400
+    for (const invalidDist of ["", 0, -25]) {
+      const badDistRes = await apiRequest("/calculations/battery-feasibility", {
+        method: "POST",
+        body: {
+          evModelId: "ev-gesits-g1",
+          tripDistanceKm: invalidDist,
+        },
+      });
+      assert.equal(badDistRes.status, 400);
+    }
+
+    // 5. Kendaraan tidak ditemukan di katalog -> 404
+    const notFoundRes = await apiRequest("/calculations/battery-feasibility", {
+      method: "POST",
+      body: {
+        evModelId: "ev-tidak-ada",
+        tripDistanceKm: 50,
+      },
+    });
+    assert.equal(notFoundRes.status, 404);
+
+    // 6. Validasi data baterai / konsumsi tidak tersedia di fungsi kalkulasi
+    const missingBattery = calculateBatteryFeasibility({
+      evModelId: "ev-missing-battery",
+      tripDistanceKm: 50,
+      batteryKwh: 0,
+      consumptionKwh100km: 3.0,
+    });
+    assert.equal(missingBattery.ok, false);
+    assert.ok(missingBattery.errors?.batteryKwh);
+
+    const missingConsumption = calculateBatteryFeasibility({
+      evModelId: "ev-missing-consumption",
+      tripDistanceKm: 50,
+      batteryKwh: 2.88,
+      consumptionKwh100km: NaN,
+    });
+    assert.equal(missingConsumption.ok, false);
+    assert.ok(missingConsumption.errors?.consumptionKwh100km);
   });
 });

@@ -138,8 +138,6 @@ export default function MitraFasilitasPage() {
     try {
       const payload = {
         ...form,
-        latitude: Number(form.latitude),
-        longitude: Number(form.longitude),
         contact: rawContact,
         latitude: parsedLat,
         longitude: parsedLon,
@@ -250,7 +248,6 @@ export default function MitraFasilitasPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
           <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -338,8 +335,6 @@ export default function MitraFasilitasPage() {
                   Latitude (-90 s.d. 90) *
                 </label>
                 <input
-                  type="number"
-                  step="any"
                   type="text"
                   inputMode="decimal"
                   data-testid="facility-form-lat"
@@ -362,8 +357,6 @@ export default function MitraFasilitasPage() {
                   Longitude (-180 s.d. 180) *
                 </label>
                 <input
-                  type="number"
-                  step="any"
                   type="text"
                   inputMode="decimal"
                   data-testid="facility-form-lon"
@@ -417,10 +410,6 @@ export default function MitraFasilitasPage() {
                     setForm({
                       ...form,
                       contact: e.target.value.replace(/[^0-9+()\-/\s]/g, ""),
-                    })
-                  }
-                  placeholder="021-5551234 / 123"
-                      contact: e.target.value,
                     })
                   }
                   placeholder="021-5551234 / 0812-3456-7890"

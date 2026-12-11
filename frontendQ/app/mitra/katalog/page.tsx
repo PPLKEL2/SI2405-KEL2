@@ -332,7 +332,6 @@ export default function MitraKatalogPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -384,13 +383,13 @@ export default function MitraKatalogPage() {
                 <select
                   data-testid="ev-form-category"
                   value={form.category}
-                  onChange={(e) =>
-                    handleCategoryChange(e.target.value as "Motor" | "Mobil")
+                  onChange={(e) => {
+                    handleCategoryChange(e.target.value as "Motor" | "Mobil");
                     setForm({
                       ...form,
                       category: e.target.value as "Motor" | "Mobil",
-                    })
-                  }
+                    });
+                  }}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
                   <option value="Mobil">Mobil Listrik</option>
@@ -416,100 +415,6 @@ export default function MitraKatalogPage() {
             <div className="grid grid-cols-2 gap-3">
               {renderNumberField("acChargerKw", "Daya Charger AC (kW) *", "ev-form-ac")}
               {renderNumberField("dcChargerKw", "Fast Charging DC (kW, 0 = tidak ada) *", "ev-form-dc")}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Harga OTR (Rp) *
-                </label>
-                <input
-                  type="number"
-                  data-testid="ev-form-price"
-                  value={form.otrPriceIdr}
-                  onChange={(e) =>
-                    setForm({ ...form, otrPriceIdr: e.target.value })
-                  }
-                  placeholder="Contoh: 275000000"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-                {fieldErrors.otrPriceIdr && (
-                  <p className="mt-1 text-[11px] text-red-600">
-                    {fieldErrors.otrPriceIdr}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Kapasitas Baterai (kWh) *
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  data-testid="ev-form-battery"
-                  value={form.batteryKwh}
-                  onChange={(e) =>
-                    setForm({ ...form, batteryKwh: e.target.value })
-                  }
-                  placeholder="Contoh: 26.7"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Konsumsi (kWh / 100 km) *
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  data-testid="ev-form-consumption"
-                  value={form.consumptionKwh100km}
-                  onChange={(e) =>
-                    setForm({ ...form, consumptionKwh100km: e.target.value })
-                  }
-                  placeholder="Contoh: 11.5"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Jarak Tempuh WLTP (km) *
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  data-testid="ev-form-range"
-                  value={form.wltpRangeKm}
-                  onChange={(e) =>
-                    setForm({ ...form, wltpRangeKm: e.target.value })
-                  }
-                  placeholder="Contoh: 300"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Daya Motor (kW) *
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  data-testid="ev-form-power"
-                  value={form.motorPowerKw}
-                  onChange={(e) =>
-                    setForm({ ...form, motorPowerKw: e.target.value })
-                  }
-                  placeholder="Contoh: 50"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
