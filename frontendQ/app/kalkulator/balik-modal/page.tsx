@@ -194,6 +194,7 @@ export default function PaybackPeriodPage() {
   const [result, setResult] = useState<PaybackCalculationResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [syncedFromTco, setSyncedFromTco] = useState(false);
 
   const detectDefaultBatteryScheme = (model?: EvModel): "BUYOUT" | "RENTAL" => {
     if (!model) return "BUYOUT";
@@ -203,6 +204,86 @@ export default function PaybackPeriodPage() {
     }
     return "BUYOUT";
   };
+
+  const applyDefaults = useCallback(
+    (
+      ices: IcePreset[],
+      evMaint: EvMaintenancePreset[],
+      evs: EvModel[],
+      bbmList: EnergyTariff[],
+      plnList: EnergyTariff[],
+      spkluList: EnergyTariff[],
+      incList: EvIncentive[]
+    ) => {
+      setSimulationPeriodYears("5");
+      setManualInitialGap("15000000");
+      setManualMonthlySavings("450000");
+      setVehicleCategory("Motor");
+      setDailyDistanceKm("50");
+      setEvHomeChargerSetupCost("0");
+      setHomeChargingPercentage("85");
+      setSelectedIncentiveId("AUTO");
+      setSyncedFromTco(false);
+      setErrorMsg(null);
+
+      const defaultFuel =
+        bbmList.find((t) => t.code === "BBM_PERTALITE_RON90") || bbmList[0];
+      if (defaultFuel) {
+        setSelectedFuelCode(defaultFuel.code);
+        setFuelPricePerLiter(String(defaultFuel.pricePerUnit));
+      }
+
+      const defaultPln =
+        plnList.find((t) => t.code === "PLN_R1_1300_2200VA") || plnList[0];
+      if (defaultPln) {
+        setSelectedPlnCode(defaultPln.code);
+        setHomeTariffPerKwh(String(defaultPln.pricePerUnit));
+      }
+
+      if (spkluList[0]) {
+        setSelectedSpkluCode(spkluList[0].code);
+        setSpkluTariffPerKwh(String(spkluList[0].pricePerUnit));
+      }
+
+      const defaultIce =
+        ices.find((p) => p.id === "ice-vario-125") ||
+        ices.find((p) => p.category === "Motor") ||
+        ices[0];
+      if (defaultIce) {
+        setSelectedIceId(defaultIce.id);
+        setIceVehicleName(defaultIce.name);
+        setIcePurchasePrice(String(defaultIce.otrPriceIdr));
+        setIceKmPerLiter(String(defaultIce.defaultKmPerLiter));
+        setIceAnnualMaintenance(String(sumIceMaintenance(defaultIce)));
+        setIceAnnualTax(String(defaultIce.annualStnkTaxIdr));
+      }
+
+      const defaultEv =
+        evs.find((m) => m.id === "ev-alva-one") ||
+        evs.find((m) => m.category === "Motor") ||
+        evs[0];
+      if (defaultEv) {
+        setSelectedEvId(defaultEv.id);
+        setEvVehicleName(`${defaultEv.brand} ${defaultEv.modelName}`);
+        setEvPurchasePrice(String(defaultEv.otrPriceIdr));
+        setEvConsumptionKwh100km(String(defaultEv.consumptionKwh100km));
+        const scheme = detectDefaultBatteryScheme(defaultEv);
+        setEvBatteryScheme(scheme);
+        setEvBatteryMonthlyRental(scheme === "RENTAL" ? "200000" : "0");
+      }
+
+      const defaultEvMaint =
+        evMaint.find((m) => m.category === "Motor") || evMaint[0];
+      if (defaultEvMaint) {
+        setEvAnnualMaintenance(String(sumEvMaintenance(defaultEvMaint)));
+        const hasZeroPkb = incList.some(
+          (i) => i.category === "TAX" && Number(i.value) === 0
+        );
+        setEvAnnualTax(String(hasZeroPkb ? 35000 : defaultEvMaint.annualStnkTaxIdr));
+      }
+    },
+    []
+  );
 
   // KEL2-184: Muat data komponen investasi awal, tarif energi & insentif aktif
   useEffect(() => {
@@ -234,66 +315,49 @@ export default function PaybackPeriodPage() {
         setSpkluTariffs(spkluList);
         setIncentives(incList);
 
-        const defaultFuel =
-          bbmList.find((t) => t.code === "BBM_PERTALITE_RON90") || bbmList[0];
-        if (defaultFuel) {
-          setSelectedFuelCode(defaultFuel.code);
-          setFuelPricePerLiter(String(defaultFuel.pricePerUnit));
-        }
+        applyDefaults(ices, evMaint, evs, bbmList, plnList, spkluList, incList);
 
-        const defaultPln =
-          plnList.find((t) => t.code === "PLN_R1_1300_2200VA") || plnList[0];
-        if (defaultPln) {
-          setSelectedPlnCode(defaultPln.code);
-          setHomeTariffPerKwh(String(defaultPln.pricePerUnit));
-        }
-
-        if (spkluList[0]) {
-          setSelectedSpkluCode(spkluList[0].code);
-          setSpkluTariffPerKwh(String(spkluList[0].pricePerUnit));
-        }
-
-        const defaultIce =
-          ices.find((p) => p.id === "ice-vario-125") ||
-          ices.find((p) => p.category === "Motor") ||
-          ices[0];
-        if (defaultIce) {
-          setSelectedIceId(defaultIce.id);
-          setIceVehicleName(defaultIce.name);
-          setIcePurchasePrice(String(defaultIce.otrPriceIdr));
-          setIceKmPerLiter(String(defaultIce.defaultKmPerLiter));
-          setIceAnnualMaintenance(String(sumIceMaintenance(defaultIce)));
-          setIceAnnualTax(String(defaultIce.annualStnkTaxIdr));
-        }
-
-        // Default EV: Alva One XP agar langsung tampak simulasi selisih investasi awal yang realistis
-        const defaultEv =
-          evs.find((m) => m.id === "ev-alva-one") ||
-          evs.find((m) => m.category === "Motor") ||
-          evs[0];
-        if (defaultEv) {
-          setSelectedEvId(defaultEv.id);
-          setEvVehicleName(`${defaultEv.brand} ${defaultEv.modelName}`);
-          setEvPurchasePrice(String(defaultEv.otrPriceIdr));
-          setEvConsumptionKwh100km(String(defaultEv.consumptionKwh100km));
-          const scheme = detectDefaultBatteryScheme(defaultEv);
-          setEvBatteryScheme(scheme);
-          setEvBatteryMonthlyRental(scheme === "RENTAL" ? "200000" : "0");
-        }
-
-        const defaultEvMaint =
-          evMaint.find((m) => m.category === "Motor") || evMaint[0];
-        if (defaultEvMaint) {
-          setEvAnnualMaintenance(String(sumEvMaintenance(defaultEvMaint)));
-          const hasZeroPkb = incList.some(
-            (i) => i.category === "TAX" && Number(i.value) === 0
-          );
-          setEvAnnualTax(String(hasZeroPkb ? 35000 : defaultEvMaint.annualStnkTaxIdr));
+        // Jika datang dari PBI 21 (TCO Multi-Tahun), sinkronkan seluruh parameter pilihan user
+        if (typeof window !== "undefined") {
+          const qs = new URLSearchParams(window.location.search);
+          if (qs.get("from") === "tco") {
+            setInputMode("VEHICLE");
+            const cat = qs.get("cat");
+            if (cat === "Motor" || cat === "Mobil") setVehicleCategory(cat);
+            if (qs.get("years")) setSimulationPeriodYears(qs.get("years")!);
+            if (qs.get("dist")) setDailyDistanceKm(qs.get("dist")!);
+            if (qs.get("iceId")) setSelectedIceId(qs.get("iceId")!);
+            if (qs.get("iceName")) setIceVehicleName(qs.get("iceName")!);
+            if (qs.get("icePrice")) setIcePurchasePrice(qs.get("icePrice")!);
+            if (qs.get("iceKml")) setIceKmPerLiter(qs.get("iceKml")!);
+            if (qs.get("fuelCode")) setSelectedFuelCode(qs.get("fuelCode")!);
+            if (qs.get("fuelPrice")) setFuelPricePerLiter(qs.get("fuelPrice")!);
+            if (qs.get("iceMaint")) setIceAnnualMaintenance(qs.get("iceMaint")!);
+            if (qs.get("iceTax")) setIceAnnualTax(qs.get("iceTax")!);
+            if (qs.get("evId")) setSelectedEvId(qs.get("evId")!);
+            if (qs.get("evName")) setEvVehicleName(qs.get("evName")!);
+            if (qs.get("evPrice")) setEvPurchasePrice(qs.get("evPrice")!);
+            if (qs.get("evKwh")) setEvConsumptionKwh100km(qs.get("evKwh")!);
+            if (qs.get("plnCode")) setSelectedPlnCode(qs.get("plnCode")!);
+            if (qs.get("plnPrice")) setHomeTariffPerKwh(qs.get("plnPrice")!);
+            if (qs.get("spkluCode")) setSelectedSpkluCode(qs.get("spkluCode")!);
+            if (qs.get("spkluPrice")) setSpkluTariffPerKwh(qs.get("spkluPrice")!);
+            if (qs.get("homePct")) setHomeChargingPercentage(qs.get("homePct")!);
+            if (qs.get("evMaint")) setEvAnnualMaintenance(qs.get("evMaint")!);
+            if (qs.get("evTax")) setEvAnnualTax(qs.get("evTax")!);
+            if (qs.get("incId")) setSelectedIncentiveId(qs.get("incId")!);
+            const batScheme = qs.get("batScheme");
+            if (batScheme === "BUYOUT" || batScheme === "RENTAL") {
+              setEvBatteryScheme(batScheme);
+            }
+            if (qs.get("batRent")) setEvBatteryMonthlyRental(qs.get("batRent")!);
+            setSyncedFromTco(true);
+          }
         }
       })
       .catch(() => {})
       .finally(() => setBootstrapped(true));
-  }, []);
+  }, [applyDefaults]);
 
   const filteredIcePresets = useMemo(
     () => icePresets.filter((p) => p.category === vehicleCategory),
@@ -537,6 +601,79 @@ export default function PaybackPeriodPage() {
 
   const parsedYears = Math.max(1, Math.min(15, Number(simulationPeriodYears) || 5));
 
+  const handleResetDefaults = () => {
+    applyDefaults(
+      icePresets,
+      evMaintPresets,
+      evModels,
+      fuelTariffs,
+      plnTariffs,
+      spkluTariffs,
+      incentives
+    );
+  };
+
+  // URL 1-klik membawa konfigurasi aktif kembali ke TCO Multi-Tahun (PBI 21)
+  const tcoHref = useMemo(() => {
+    if (inputMode !== "VEHICLE") return "/kalkulator/tco";
+    const qs = new URLSearchParams({
+      from: "payback",
+      years: simulationPeriodYears,
+      cat: vehicleCategory,
+      dist: dailyDistanceKm,
+      iceId: selectedIceId,
+      iceName: iceVehicleName,
+      icePrice: icePurchasePrice,
+      iceKml: iceKmPerLiter,
+      fuelCode: selectedFuelCode,
+      fuelPrice: fuelPricePerLiter,
+      iceMaint: iceAnnualMaintenance,
+      iceTax: iceAnnualTax,
+      evId: selectedEvId,
+      evName: evVehicleName,
+      evPrice: evPurchasePrice,
+      evKwh: evConsumptionKwh100km,
+      plnCode: selectedPlnCode,
+      plnPrice: homeTariffPerKwh,
+      spkluCode: selectedSpkluCode,
+      spkluPrice: spkluTariffPerKwh,
+      homePct: homeChargingPercentage,
+      evMaint: evAnnualMaintenance,
+      evTax: evAnnualTax,
+      incId: selectedIncentiveId,
+      batScheme: evBatteryScheme,
+      batRent: evBatteryScheme === "RENTAL" ? evBatteryMonthlyRental : "0",
+    });
+    return `/kalkulator/tco?${qs.toString()}`;
+  }, [
+    inputMode,
+    simulationPeriodYears,
+    vehicleCategory,
+    dailyDistanceKm,
+    selectedIceId,
+    iceVehicleName,
+    icePurchasePrice,
+    iceKmPerLiter,
+    selectedFuelCode,
+    fuelPricePerLiter,
+    iceAnnualMaintenance,
+    iceAnnualTax,
+    selectedEvId,
+    evVehicleName,
+    evPurchasePrice,
+    evConsumptionKwh100km,
+    selectedPlnCode,
+    homeTariffPerKwh,
+    selectedSpkluCode,
+    spkluTariffPerKwh,
+    homeChargingPercentage,
+    evAnnualMaintenance,
+    evAnnualTax,
+    selectedIncentiveId,
+    evBatteryScheme,
+    evBatteryMonthlyRental,
+  ]);
+
   return (
     <AppShell>
       <div className="max-w-[1180px]">
@@ -555,13 +692,59 @@ export default function PaybackPeriodPage() {
               kelayakan dan asumsi perhitungan transparan.
             </p>
           </div>
-          <Link
-            href="/kalkulator/tco"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB]"
-          >
-            Lihat TCO Multi-Tahun →
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              data-testid="payback-print-btn"
+              onClick={() => window.print()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB]"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+              Cetak / PDF
+            </button>
+            <Link
+              href={tcoHref}
+              data-testid="payback-to-tco-link"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB]"
+            >
+              Lihat TCO Multi-Tahun →
+            </Link>
+          </div>
         </div>
+
+        {/* Banner Sinkronisasi dari TCO Multi-Tahun */}
+        {syncedFromTco && (
+          <div
+            data-testid="payback-synced-banner"
+            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[#2563EB]/25 bg-[#EEF5FF] px-4 py-3 text-xs text-slate-800 print:hidden"
+          >
+            <span>
+              <strong className="text-[#2563EB]">Tersinkronisasi dari TCO Multi-Tahun:</strong>{" "}
+              Pasangan kendaraan, jarak tempuh, tarif energi, insentif, skema baterai, dan periode
+              dibawa otomatis dari simulasi TCO Anda.
+            </span>
+            <button
+              type="button"
+              onClick={() => setSyncedFromTco(false)}
+              className="shrink-0 text-[11px] font-bold text-[#2563EB] hover:underline"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
 
         {/* Pesan Error Validasi */}
         {errorMsg && (
@@ -580,7 +763,7 @@ export default function PaybackPeriodPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[345px_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[345px_1fr] print:grid-cols-1">
           {/* KOLOM KIRI: Form Parameter Investasi Awal, Penghematan & Periode Simulasi (KEL2-184) */}
           <form
             onSubmit={(e) => {
@@ -588,7 +771,7 @@ export default function PaybackPeriodPage() {
               runPaybackCalc();
             }}
             noValidate
-            className="h-fit space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+            className="h-fit space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs print:hidden"
           >
             {/* Switch Mode Perhitungan */}
             <div>
@@ -1065,13 +1248,24 @@ export default function PaybackPeriodPage() {
               </div>
             )}
 
-            <button
-              type="submit"
-              data-testid="payback-submit-btn"
-              className="flex h-10 w-full items-center justify-center rounded-xl bg-[#2563EB] text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
-            >
-              {loading ? "Menghitung..." : "Hitung Waktu Balik Modal"}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                data-testid="payback-submit-btn"
+                className="flex h-10 flex-1 items-center justify-center rounded-xl bg-[#2563EB] text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+              >
+                {loading ? "Menghitung..." : "Hitung Waktu Balik Modal"}
+              </button>
+              <button
+                type="button"
+                data-testid="payback-reset-btn"
+                onClick={handleResetDefaults}
+                title="Kembalikan semua parameter ke nilai default"
+                className="flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
+              >
+                Reset
+              </button>
+            </div>
           </form>
 
           {/* KOLOM KANAN: Hasil Estimasi Waktu Balik Modal, Status, Timeline & Asumsi */}

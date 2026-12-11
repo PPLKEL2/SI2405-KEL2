@@ -219,6 +219,91 @@ export default function TcoComparisonPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showYearlyTable, setShowYearlyTable] = useState(true);
+  const [syncedFromPayback, setSyncedFromPayback] = useState(false);
+
+  const applyDefaults = useCallback(
+    (
+      ices: IcePreset[],
+      evMaint: EvMaintenancePreset[],
+      evs: EvModel[],
+      bbmList: EnergyTariff[],
+      plnList: EnergyTariff[],
+      spkluList: EnergyTariff[],
+      incList: EvIncentive[]
+    ) => {
+      setOwnershipYears("5");
+      setDailyDistanceKm("50");
+      setVehicleCategory("Motor");
+      setHomeChargingPercentage("85");
+      setSelectedIncentiveId("AUTO");
+      setEvBatteryReplacementCost("0");
+      setSyncedFromPayback(false);
+      setErrorMsg(null);
+
+      const defaultFuel =
+        bbmList.find((t) => t.code === "BBM_PERTALITE_RON90") || bbmList[0];
+      if (defaultFuel) {
+        setSelectedFuelCode(defaultFuel.code);
+        setFuelPricePerLiter(String(defaultFuel.pricePerUnit));
+      }
+
+      const defaultPln =
+        plnList.find((t) => t.code === "PLN_R1_1300_2200VA") || plnList[0];
+      if (defaultPln) {
+        setSelectedPlnCode(defaultPln.code);
+        setHomeTariffPerKwh(String(defaultPln.pricePerUnit));
+      }
+
+      const defaultSpklu = spkluList[0];
+      if (defaultSpklu) {
+        setSelectedSpkluCode(defaultSpklu.code);
+        setSpkluTariffPerKwh(String(defaultSpklu.pricePerUnit));
+      }
+
+      const defaultIce =
+        ices.find((p) => p.id === "ice-vario-125") ||
+        ices.find((p) => p.category === "Motor") ||
+        ices[0];
+      if (defaultIce) {
+        setSelectedIceId(defaultIce.id);
+        setIceVehicleName(defaultIce.name);
+        setIcePurchasePrice(String(defaultIce.otrPriceIdr));
+        setIceKmPerLiter(String(defaultIce.defaultKmPerLiter));
+        setIceAnnualMaintenance(String(sumIceMaintenance(defaultIce)));
+        setIceAnnualTax(String(defaultIce.annualStnkTaxIdr));
+      }
+
+      const defaultEv =
+        evs.find((m) => m.id === "ev-polytron-fox-r") ||
+        evs.find((m) => m.category === "Motor") ||
+        evs[0];
+      if (defaultEv) {
+        setSelectedEvId(defaultEv.id);
+        setEvVehicleName(`${defaultEv.brand} ${defaultEv.modelName}`);
+        setEvPurchasePrice(String(defaultEv.otrPriceIdr));
+        setEvConsumptionKwh100km(String(defaultEv.consumptionKwh100km));
+        const nextScheme =
+          defaultEv.category === "Motor" &&
+          ((defaultEv.warrantyLabel || "").toLowerCase().includes("sewa") ||
+            defaultEv.id === "ev-polytron-fox-r")
+            ? "RENTAL"
+            : "BUYOUT";
+        setEvBatteryScheme(nextScheme);
+        setEvBatteryMonthlyRental(nextScheme === "RENTAL" ? "200000" : "0");
+      }
+
+      const defaultEvMaint =
+        evMaint.find((m) => m.category === "Motor") || evMaint[0];
+      if (defaultEvMaint) {
+        setEvAnnualMaintenance(String(sumEvMaintenance(defaultEvMaint)));
+        const hasZeroPkb = incList.some(
+          (i) => i.category === "TAX" && Number(i.value) === 0
+        );
+        setEvAnnualTax(String(hasZeroPkb ? 35000 : defaultEvMaint.annualStnkTaxIdr));
+      }
+    },
+    []
+  );
 
   // KEL2-180: Ambil komponen biaya kendaraan, tarif energi aktif, dan insentif aktif
   useEffect(() => {
@@ -250,67 +335,50 @@ export default function TcoComparisonPage() {
         setSpkluTariffs(spkluList);
         setIncentives(incList);
 
-        // Set default tarif aktif Superadmin
-        const defaultFuel =
-          bbmList.find((t) => t.code === "BBM_PERTALITE_RON90") || bbmList[0];
-        if (defaultFuel) {
-          setSelectedFuelCode(defaultFuel.code);
-          setFuelPricePerLiter(String(defaultFuel.pricePerUnit));
-        }
+        applyDefaults(ices, evMaint, evs, bbmList, plnList, spkluList, incList);
 
-        const defaultPln =
-          plnList.find((t) => t.code === "PLN_R1_1300_2200VA") || plnList[0];
-        if (defaultPln) {
-          setSelectedPlnCode(defaultPln.code);
-          setHomeTariffPerKwh(String(defaultPln.pricePerUnit));
-        }
-
-        const defaultSpklu = spkluList[0];
-        if (defaultSpklu) {
-          setSelectedSpkluCode(defaultSpklu.code);
-          setSpkluTariffPerKwh(String(defaultSpklu.pricePerUnit));
-        }
-
-        // Set default motor BBM & EV
-        const defaultIce =
-          ices.find((p) => p.id === "ice-vario-125") ||
-          ices.find((p) => p.category === "Motor") ||
-          ices[0];
-        if (defaultIce) {
-          setSelectedIceId(defaultIce.id);
-          setIceVehicleName(defaultIce.name);
-          setIcePurchasePrice(String(defaultIce.otrPriceIdr));
-          setIceKmPerLiter(String(defaultIce.defaultKmPerLiter));
-          setIceAnnualMaintenance(String(sumIceMaintenance(defaultIce)));
-          setIceAnnualTax(String(defaultIce.annualStnkTaxIdr));
-        }
-
-        const defaultEv =
-          evs.find((m) => m.id === "ev-polytron-fox-r") ||
-          evs.find((m) => m.category === "Motor") ||
-          evs[0];
-        if (defaultEv) {
-          setSelectedEvId(defaultEv.id);
-          setEvVehicleName(`${defaultEv.brand} ${defaultEv.modelName}`);
-          setEvPurchasePrice(String(defaultEv.otrPriceIdr));
-          setEvConsumptionKwh100km(String(defaultEv.consumptionKwh100km));
-        }
-
-        const defaultEvMaint =
-          evMaint.find((m) => m.category === "Motor") || evMaint[0];
-        if (defaultEvMaint) {
-          setEvAnnualMaintenance(String(sumEvMaintenance(defaultEvMaint)));
-          const hasZeroPkb = incList.some(
-            (i) => i.category === "TAX" && Number(i.value) === 0
-          );
-          setEvAnnualTax(String(hasZeroPkb ? 35000 : defaultEvMaint.annualStnkTaxIdr));
+        // Jika datang dari Balik Modal (sinkronisasi 1-klik), terapkan parameter query
+        if (typeof window !== "undefined") {
+          const qs = new URLSearchParams(window.location.search);
+          if (qs.get("from") === "payback") {
+            const cat = qs.get("cat");
+            if (cat === "Motor" || cat === "Mobil") setVehicleCategory(cat);
+            if (qs.get("years")) setOwnershipYears(qs.get("years")!);
+            if (qs.get("dist")) setDailyDistanceKm(qs.get("dist")!);
+            if (qs.get("iceId")) setSelectedIceId(qs.get("iceId")!);
+            if (qs.get("iceName")) setIceVehicleName(qs.get("iceName")!);
+            if (qs.get("icePrice")) setIcePurchasePrice(qs.get("icePrice")!);
+            if (qs.get("iceKml")) setIceKmPerLiter(qs.get("iceKml")!);
+            if (qs.get("fuelCode")) setSelectedFuelCode(qs.get("fuelCode")!);
+            if (qs.get("fuelPrice")) setFuelPricePerLiter(qs.get("fuelPrice")!);
+            if (qs.get("iceMaint")) setIceAnnualMaintenance(qs.get("iceMaint")!);
+            if (qs.get("iceTax")) setIceAnnualTax(qs.get("iceTax")!);
+            if (qs.get("evId")) setSelectedEvId(qs.get("evId")!);
+            if (qs.get("evName")) setEvVehicleName(qs.get("evName")!);
+            if (qs.get("evPrice")) setEvPurchasePrice(qs.get("evPrice")!);
+            if (qs.get("evKwh")) setEvConsumptionKwh100km(qs.get("evKwh")!);
+            if (qs.get("plnCode")) setSelectedPlnCode(qs.get("plnCode")!);
+            if (qs.get("plnPrice")) setHomeTariffPerKwh(qs.get("plnPrice")!);
+            if (qs.get("spkluCode")) setSelectedSpkluCode(qs.get("spkluCode")!);
+            if (qs.get("spkluPrice")) setSpkluTariffPerKwh(qs.get("spkluPrice")!);
+            if (qs.get("homePct")) setHomeChargingPercentage(qs.get("homePct")!);
+            if (qs.get("evMaint")) setEvAnnualMaintenance(qs.get("evMaint")!);
+            if (qs.get("evTax")) setEvAnnualTax(qs.get("evTax")!);
+            if (qs.get("incId")) setSelectedIncentiveId(qs.get("incId")!);
+            const batScheme = qs.get("batScheme");
+            if (batScheme === "BUYOUT" || batScheme === "RENTAL") {
+              setEvBatteryScheme(batScheme);
+            }
+            if (qs.get("batRent")) setEvBatteryMonthlyRental(qs.get("batRent")!);
+            setSyncedFromPayback(true);
+          }
         }
       })
       .catch(() => {})
       .finally(() => {
         setBootstrapped(true);
       });
-  }, []);
+  }, [applyDefaults]);
 
   const filteredIcePresets = useMemo(
     () => icePresets.filter((p) => p.category === vehicleCategory),
@@ -524,6 +592,77 @@ export default function TcoComparisonPage() {
     runTcoCalculation();
   }, [bootstrapped, runTcoCalculation]);
 
+  const handleResetDefaults = () => {
+    applyDefaults(
+      icePresets,
+      evMaintPresets,
+      evModels,
+      fuelTariffs,
+      plnTariffs,
+      spkluTariffs,
+      incentives
+    );
+  };
+
+  // URL 1-klik membawa seluruh parameter simulasi TCO ke Kalkulator Waktu Balik Modal (PBI 22)
+  const paybackHref = useMemo(() => {
+    const qs = new URLSearchParams({
+      from: "tco",
+      years: ownershipYears,
+      cat: vehicleCategory,
+      dist: dailyDistanceKm,
+      iceId: selectedIceId,
+      iceName: iceVehicleName,
+      icePrice: icePurchasePrice,
+      iceKml: iceKmPerLiter,
+      fuelCode: selectedFuelCode,
+      fuelPrice: fuelPricePerLiter,
+      iceMaint: iceAnnualMaintenance,
+      iceTax: iceAnnualTax,
+      evId: selectedEvId,
+      evName: evVehicleName,
+      evPrice: evPurchasePrice,
+      evKwh: evConsumptionKwh100km,
+      plnCode: selectedPlnCode,
+      plnPrice: homeTariffPerKwh,
+      spkluCode: selectedSpkluCode,
+      spkluPrice: spkluTariffPerKwh,
+      homePct: homeChargingPercentage,
+      evMaint: evAnnualMaintenance,
+      evTax: evAnnualTax,
+      incId: selectedIncentiveId,
+      batScheme: evBatteryScheme,
+      batRent: evBatteryScheme === "RENTAL" ? evBatteryMonthlyRental : "0",
+    });
+    return `/kalkulator/balik-modal?${qs.toString()}`;
+  }, [
+    ownershipYears,
+    vehicleCategory,
+    dailyDistanceKm,
+    selectedIceId,
+    iceVehicleName,
+    icePurchasePrice,
+    iceKmPerLiter,
+    selectedFuelCode,
+    fuelPricePerLiter,
+    iceAnnualMaintenance,
+    iceAnnualTax,
+    selectedEvId,
+    evVehicleName,
+    evPurchasePrice,
+    evConsumptionKwh100km,
+    selectedPlnCode,
+    homeTariffPerKwh,
+    selectedSpkluCode,
+    spkluTariffPerKwh,
+    homeChargingPercentage,
+    evAnnualMaintenance,
+    evAnnualTax,
+    selectedIncentiveId,
+    evBatteryScheme,
+    evBatteryMonthlyRental,
+  ]);
+
   const parsedYears = Math.max(1, Math.min(15, Number(ownershipYears) || 5));
   const parsedDist = Math.max(0, Number(dailyDistanceKm) || 0);
   const projectedTotalKm = parsedDist * 365 * parsedYears;
@@ -575,9 +714,32 @@ export default function TcoComparisonPage() {
               periode kepemilikan pilihan Anda.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              data-testid="tco-print-btn"
+              onClick={() => window.print()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB]"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+              Cetak / PDF
+            </button>
             <Link
-              href="/kalkulator/balik-modal"
+              href={paybackHref}
+              data-testid="tco-to-payback-link"
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
             >
               Analisis Balik Modal →
@@ -590,6 +752,23 @@ export default function TcoComparisonPage() {
             </Link>
           </div>
         </div>
+
+        {/* Info Banner Sinkronisasi dari Balik Modal */}
+        {syncedFromPayback && (
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[#2563EB]/25 bg-[#EEF5FF] px-4 py-3 text-xs text-slate-800 print:hidden">
+            <span>
+              <strong className="text-[#2563EB]">Tersinkronisasi:</strong> Parameter kendaraan,
+              jarak, tarif, dan periode dibawa otomatis dari halaman Analisis Balik Modal.
+            </span>
+            <button
+              type="button"
+              onClick={() => setSyncedFromPayback(false)}
+              className="shrink-0 text-[11px] font-bold text-[#2563EB] hover:underline"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
 
         {/* Pesan Validasi / Error */}
         {errorMsg && (
@@ -608,7 +787,7 @@ export default function TcoComparisonPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[345px_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[345px_1fr] print:grid-cols-1">
           {/* KOLOM KIRI: Form Pemilihan Periode & Parameter Komponen Biaya (KEL2-179 & KEL2-180) */}
           <form
             onSubmit={(e) => {
@@ -616,7 +795,7 @@ export default function TcoComparisonPage() {
               runTcoCalculation();
             }}
             noValidate
-            className="h-fit space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+            className="h-fit space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs print:hidden"
           >
             {/* 1. PERIODE KEPEMILIKAN (KEL2-179) */}
             <div className="rounded-xl border border-[#2563EB]/20 bg-[#EEF5FF]/50 p-3.5">
@@ -1140,13 +1319,24 @@ export default function TcoComparisonPage() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              data-testid="tco-submit-btn"
-              className="flex h-10 w-full items-center justify-center rounded-xl bg-[#2563EB] text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
-            >
-              {loading ? "Menghitung..." : "Hitung Total Kepemilikan"}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                data-testid="tco-submit-btn"
+                className="flex h-10 flex-1 items-center justify-center rounded-xl bg-[#2563EB] text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+              >
+                {loading ? "Menghitung..." : "Hitung Total Kepemilikan"}
+              </button>
+              <button
+                type="button"
+                data-testid="tco-reset-btn"
+                onClick={handleResetDefaults}
+                title="Kembalikan semua parameter ke nilai default"
+                className="flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
+              >
+                Reset
+              </button>
+            </div>
           </form>
 
           {/* KOLOM KANAN: Hasil Perbandingan, Selisih & Rincian Transparan (KEL2-181, 182, 183) */}
@@ -1647,6 +1837,145 @@ export default function TcoComparisonPage() {
                       </table>
                     </div>
                   )}
+                </div>
+
+                {/* 5. PANEL TRANSPARANSI RUMUS & PARAMETER AKTIF (PBI 21) */}
+                <div
+                  data-testid="tco-formula-panel"
+                  className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                        Transparansi Perhitungan
+                      </span>
+                      <h2 className="mt-1.5 font-heading text-base font-extrabold text-slate-900">
+                        Rumus &amp; Parameter Aktif TCO ({result.ownershipYears} Tahun)
+                      </h2>
+                    </div>
+                    <Link
+                      href={paybackHref}
+                      className="text-xs font-bold text-[#2563EB] hover:underline print:hidden"
+                    >
+                      Bawa hasil ini ke Analisis Balik Modal →
+                    </Link>
+                  </div>
+
+                  {/* Kotak Rumus */}
+                  <div className="mt-4 space-y-2 rounded-xl border border-[#2563EB]/20 bg-[#EEF5FF]/60 p-4 text-xs">
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                        Rumus TCO Kendaraan BBM (ICE)
+                      </span>
+                      <p className="mt-0.5 font-semibold text-slate-800">
+                        TCO BBM = Harga OTR BBM + (Biaya BBM/th + Perawatan/th + Pajak STNK/th) ×{" "}
+                        {result.ownershipYears} Tahun
+                      </p>
+                    </div>
+                    <div className="border-t border-[#2563EB]/15 pt-2">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                        Rumus TCO Kendaraan Listrik (EV)
+                      </span>
+                      <p className="mt-0.5 font-semibold text-slate-800">
+                        TCO EV = (Harga OTR EV − Insentif) + (Biaya Listrik/th + Perawatan EV/th +
+                        Pajak EV/th{" "}
+                        {result.ev.batteryScheme === "RENTAL"
+                          ? "+ Sewa Baterai/th"
+                          : result.ev.totalBatteryCostIdr > 0
+                          ? "+ Cadangan Baterai"
+                          : ""}
+                        ) × {result.ownershipYears} Tahun
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Grid Parameter Aktif */}
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Pasangan &amp; Jarak Tempuh
+                      </span>
+                      <p className="mt-1 text-xs font-bold text-slate-900">
+                        {result.iceVehicleName} vs {result.evVehicleName}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {result.dailyDistanceKm.toLocaleString("id-ID")} km/hari · Total{" "}
+                        {result.totalDistanceKm.toLocaleString("id-ID")} km ({result.ownershipYears}{" "}
+                        th)
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Harga Beli &amp; Insentif EV
+                      </span>
+                      <p className="mt-1 num text-xs font-bold text-slate-900">
+                        BBM {formatRupiah(result.ice.purchasePriceIdr)} vs EV{" "}
+                        {formatRupiah(result.ev.netPurchasePriceIdr)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {result.ev.incentiveDiscountIdr > 0
+                          ? `OTR EV ${formatRupiah(result.ev.grossPurchasePriceIdr)} − ${
+                              result.evIncentiveLabel || "Insentif"
+                            } (${formatRupiah(result.ev.incentiveDiscountIdr)})`
+                          : "Tanpa potongan insentif tambahan."}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Parameter Energi BBM
+                      </span>
+                      <p className="mt-1 num text-xs font-bold text-slate-900">
+                        {iceKmPerLiter} km/liter · {formatRupiah(Number(fuelPricePerLiter))}/liter
+                      </p>
+                      <p className="mt-0.5 num text-[11px] text-slate-500">
+                        Biaya BBM: {formatRupiah(result.ice.annualEnergyCostIdr)}/tahun
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Parameter Listrik EV
+                      </span>
+                      <p className="mt-1 num text-xs font-bold text-slate-900">
+                        {evConsumptionKwh100km} kWh/100 km ·{" "}
+                        {formatRupiah(Math.round(result.ev.blendedTariffPerKwh))}/kWh
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {homeChargingPercentage}% PLN Rumah + {100 - Number(homeChargingPercentage)}%
+                        SPKLU ({formatRupiah(result.ev.annualEnergyCostIdr)}/th)
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Perawatan &amp; Pajak / Tahun
+                      </span>
+                      <p className="mt-1 num text-xs font-bold text-slate-900">
+                        BBM {formatRupiah(result.ice.annualMaintenanceIdr + result.ice.annualTaxIdr)}{" "}
+                        vs EV {formatRupiah(result.ev.annualMaintenanceIdr + result.ev.annualTaxIdr)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        EV bebas ganti oli/busi &amp; keringanan PKB 0%.
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Skema Baterai EV
+                      </span>
+                      <p className="mt-1 text-xs font-bold text-slate-900">
+                        {result.ev.batteryScheme === "RENTAL"
+                          ? `Sewa Baterai (${formatRupiah(result.ev.batteryMonthlyRentalIdr)}/bln)`
+                          : "Beli Putus (Milik Sendiri)"}
+                      </p>
+                      <p className="mt-0.5 num text-[11px] text-slate-500">
+                        Total {result.ownershipYears} th:{" "}
+                        {formatRupiah(result.ev.totalBatteryCostIdr)}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </>
             ) : (
