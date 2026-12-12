@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface EvModel {
   id: string;
@@ -259,6 +260,73 @@ export default function EvEnergySimulatorPage() {
 
   const dailyKwhDecimals =
     dailyKwh % 1 === 0 ? 0 : Math.round(dailyKwh * 10) === dailyKwh * 10 ? 1 : 2;
+
+  useEffect(() => {
+    if (validationError || safeDist <= 0 || !selectedModel) return;
+    const annualKwh = Number(((safeDist * 365 * evEfficiencyKwh100km) / 100).toFixed(1));
+    const weightedTariffPerKwh = Math.round(homeShare * homeTariffIdr + spkluShare * spkluTariffIdr);
+    const totalCostDaily = Math.round(dailyKwh * weightedTariffPerKwh);
+    const totalCostAnnual = Math.round(annualKwh * weightedTariffPerKwh);
+    const timer = setTimeout(() => {
+      saveSimulationSnapshot({
+        module: "ev_energy",
+        scenarioName: `Energi EV ${selectedModel.brand} ${selectedModel.modelName} (${safeDist} km/hari)`,
+        vehicleSummary: {
+          evName: `${selectedModel.brand} ${selectedModel.modelName}`,
+          category: selectedModel.category === "Mobil" ? "Mobil" : "Motor",
+        },
+        inputs: {
+          evModelId: selectedModel.id,
+          consumptionKwh100km: evEfficiencyKwh100km,
+          dailyDistanceKm: safeDist,
+          homeChargingPercentage: homePct,
+          homeTariffPerKwh: homeTariffIdr,
+          spkluTariffPerKwh: spkluTariffIdr,
+        },
+        result: {
+          dailyDistanceKm: safeDist,
+          monthlyDistanceKm: Math.round(monthlyDistanceKm),
+          annualDistanceKm: Math.round(safeDist * 365),
+          consumptionKwh100km: Number(evEfficiencyKwh100km.toFixed(2)),
+          dailyKwh: Number(dailyKwh.toFixed(2)),
+          monthlyKwh: Number(monthlyKwh.toFixed(2)),
+          annualKwh,
+          homeChargingPercentage: homePct,
+          spkluChargingPercentage: spkluPct,
+          homeMonthlyKwh: Number(homeMonthlyKwh.toFixed(2)),
+          spkluMonthlyKwh: Number(spkluMonthlyKwh.toFixed(2)),
+          weightedTariffPerKwh,
+          homeCostMonthly,
+          spkluCostMonthly,
+          totalCostDaily,
+          totalCostMonthly: totalElectricityCostMonthly,
+          totalCostAnnual,
+          costPerKm: electricityCostPerKm,
+        },
+      });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [
+    validationError,
+    safeDist,
+    selectedModel,
+    evEfficiencyKwh100km,
+    homePct,
+    spkluPct,
+    homeTariffIdr,
+    spkluTariffIdr,
+    homeShare,
+    spkluShare,
+    dailyKwh,
+    monthlyKwh,
+    monthlyDistanceKm,
+    homeMonthlyKwh,
+    spkluMonthlyKwh,
+    homeCostMonthly,
+    spkluCostMonthly,
+    totalElectricityCostMonthly,
+    electricityCostPerKm,
+  ]);
 
   return (
     <AppShell>

@@ -6,6 +6,7 @@ import { calculationsRouter } from "./routes/calculations.js";
 import { evModelsRouter } from "./routes/ev-models.js";
 import { facilitiesRouter } from "./routes/facilities.js";
 import { adminRegulationRouter } from "./routes/admin-regulation.js";
+import { reportsRouter } from "./routes/reports.js";
 
 export const app = express();
 
@@ -68,6 +69,8 @@ const handleRootExplorer = (req: Request, res: Response) => {
       { method: "POST", path: "/api/v1/calculations/comparison", desc: "Komparasi biaya bulanan BBM vs Listrik (PBI 08 / KEL2-72)" },
       { method: "POST", path: "/api/v1/calculations/battery-degradation", desc: "Estimasi penurunan kapasitas baterai EV (PBI 17 / KEL2-81)" },
       { method: "POST", path: "/api/v1/facilities/route-eta", desc: "Kalkulasi rute, jarak & durasi ke SPKLU (PBI 12)" },
+      { method: "POST", path: "/api/v1/reports/compile", desc: "Kompilasi data laporan hasil simulasi (PBI 24)" },
+      { method: "POST", path: "/api/v1/reports/pdf", desc: "Unduh laporan hasil simulasi dalam format PDF (PBI 24)" },
     ],
     authEndpoints: [
       { method: "POST", path: "/api/v1/auth/login", desc: "Login akun (USER, MITRA, SUPERADMIN)" },
@@ -231,6 +234,7 @@ app.use("/api/v1", calculationsRouter);
 app.use("/api/v1", evModelsRouter);
 app.use("/api/v1", facilitiesRouter);
 app.use("/api/v1", adminRegulationRouter);
+app.use("/api/v1", reportsRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (
