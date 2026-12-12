@@ -7,6 +7,7 @@ describe("Frontend Formatter & Utility Suite", () => {
     assert.equal(formatRupiah(375000), "Rp 375.000");
     assert.equal(formatRupiah(20500000), "Rp 20.500.000");
     assert.equal(formatRupiah(0), "Rp 0");
+    assert.equal(formatRupiah(-3250000), "-Rp 3.250.000");
   });
 
   test("formatNumberId: memformat desimal dengan koma sesuai ejaan Indonesia", () => {

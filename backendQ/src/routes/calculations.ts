@@ -10,6 +10,8 @@ import {
   calculateHomeCharging,
   calculateIceMaintenance,
 } from "../calculations/sprint1-calculators.js";
+import { calculateTco } from "../calculations/tco-calculator.js";
+import { calculatePaybackPeriod } from "../calculations/payback-calculator.js";
 import {
   BATTERY_DEGRADATION_MODELS,
   BATTERY_REPLACEMENT_PRICE_PRESETS,

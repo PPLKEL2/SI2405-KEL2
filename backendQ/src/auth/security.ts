@@ -168,10 +168,6 @@ export function getSessionFromRequest(req: Request): SessionPayload | null {
  *   agar browser mengizinkan penyimpanan cookie HTTP-only melalui koneksi HTTP lokal.
  */
 export function shouldUseSecureCookie(req?: Request): boolean {
-  const envFlag = process.env.COOKIE_SECURE?.toLowerCase();
-  if (envFlag === "true") return true;
-  if (envFlag === "false") return false;
-
   if (req) {
     const protoHeader = String(req.headers["x-forwarded-proto"] || "")
       .split(",")[0]
@@ -181,6 +177,10 @@ export function shouldUseSecureCookie(req?: Request): boolean {
       return true;
     }
   }
+
+  const envFlag = process.env.COOKIE_SECURE?.toLowerCase();
+  if (envFlag === "true") return true;
+  if (envFlag === "false") return false;
 
   return process.env.NODE_ENV === "production";
 }

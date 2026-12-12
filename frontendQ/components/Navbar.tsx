@@ -25,6 +25,8 @@ export function Navbar() {
     { label: "Degradasi Baterai", href: "/kalkulator/degradasi-baterai" },
     { label: "Ganti Baterai", href: "/kalkulator/penggantian-baterai" },
     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
+    { label: "TCO", href: "/kalkulator/tco" },
+    { label: "Balik Modal", href: "/kalkulator/balik-modal" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
     { label: "Konsultasi", href: "/konsultasi" },
