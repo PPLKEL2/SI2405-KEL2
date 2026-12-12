@@ -409,7 +409,7 @@ export default function MitraFasilitasPage() {
                   onChange={(e) =>
                     setForm({
                       ...form,
-                      contact: e.target.value,
+                      contact: e.target.value.replace(/[^0-9+()\-/\s]/g, ""),
                     })
                   }
                   placeholder="021-5551234 / 0812-3456-7890"

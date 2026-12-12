@@ -10,6 +10,10 @@ export function Navbar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
 
+  if (pathname.startsWith("/mitra")) {
+    return null;
+  }
+
   const isLandingPage = pathname === "/";
 
   const publicNavLinks = [
@@ -18,9 +22,12 @@ export function Navbar() {
     { label: "Energi EV", href: "/kalkulator/energi-ev" },
     { label: "Charging Rumah", href: "/kalkulator/charging-rumah" },
     { label: "Jarak Tempuh", href: "/kalkulator/baterai-ev" },
+    { label: "Degradasi Baterai", href: "/kalkulator/degradasi-baterai" },
+    { label: "Ganti Baterai", href: "/kalkulator/penggantian-baterai" },
     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+    { label: "Konsultasi", href: "/konsultasi" },
   ];
 
   const roleNavLinks =
