@@ -16,6 +16,7 @@ Pemetaan Scenario ID & Case ID (Sinkron 1:1 dengan Excel Template Tim):
 """
 
 import os
+import time
 import pytest
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -25,27 +26,50 @@ from selenium.webdriver.support import expected_conditions as EC
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost:3000")
 CHARGING_RUMAH_URL = f"{BASE_URL}/kalkulator/charging-rumah"
+# ponytail: auto slow-mo + full screen + 80% zoom on visible browser; instant in HEADLESS=1
+SLOW_MO = float(os.getenv("SLOW_MO", "0" if os.getenv("HEADLESS", "0") == "1" else "2.5"))
+PAGE_ZOOM = os.getenv("PAGE_ZOOM", "1" if os.getenv("HEADLESS", "0") == "1" else "0.8")
+
+
+def pause(multiplier=1.0):
+    if SLOW_MO > 0:
+        time.sleep(SLOW_MO * multiplier)
 
 
 @pytest.fixture
 def driver():
     options = webdriver.ChromeOptions()
-    if os.getenv("HEADLESS", "0") == "1":
+    headless = os.getenv("HEADLESS", "0") == "1"
+    if headless:
         options.add_argument("--headless=new")
-    options.add_argument("--window-size=1440,1000")
+        options.add_argument("--window-size=1440,1000")
+    else:
+        options.add_argument("--start-maximized")
 
     browser = webdriver.Chrome(options=options)
-    browser.set_window_size(1440, 1000)
+    if headless:
+        browser.set_window_size(1440, 1000)
+    elif os.getenv("FULLSCREEN", "0") == "1":
+        browser.fullscreen_window()
+    else:
+        browser.maximize_window()
     yield browser
+    pause(1.5)
     browser.quit()
 
 
 def field(driver, test_id):
-    return WebDriverWait(driver, 10).until(
+    el = WebDriverWait(driver, 10).until(
         EC.presence_of_element_located(
             (By.CSS_SELECTOR, f'[data-testid="{test_id}"]')
         )
     )
+    if PAGE_ZOOM != "1":
+        driver.execute_script(
+            "if (document.documentElement.style.zoom !== arguments[0]) document.documentElement.style.zoom = arguments[0];",
+            PAGE_ZOOM,
+        )
+    return el
 
 
 def set_input(driver, test_id, value):
@@ -65,15 +89,18 @@ def set_input(driver, test_id, value):
         element,
         str(value),
     )
+    pause(0.5)
 
 
 def select_by_value(driver, test_id, value):
     Select(field(driver, test_id)).select_by_value(str(value))
+    pause()
 
 
 def calculate(driver):
     btn = field(driver, "calculate-button")
     driver.execute_script("arguments[0].click();", btn)
+    pause()
 
 
 def visible_text(driver, test_id):

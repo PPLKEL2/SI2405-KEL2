@@ -84,7 +84,7 @@ export default function EvCatalogFilterPage() {
 
   return (
     <AppShell>
-      <div className="max-w-[1180px]">
+      <div className="mx-auto w-full">
         {/* Header */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>

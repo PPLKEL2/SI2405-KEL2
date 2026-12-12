@@ -653,7 +653,7 @@ export default function BatteryReplacementCostCalculatorPage() {
 
   return (
     <AppShell>
-      <div className="max-w-[1180px]">
+      <div className="mx-auto w-full">
         {/* Header & Badge Estimasi (PBI 18 / KEL2-80) */}
         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>

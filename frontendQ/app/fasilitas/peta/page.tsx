@@ -240,7 +240,7 @@ export default function PetaFasilitasEvPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-7xl">
+      <div className="mx-auto w-full">
           <div className="mb-6">
             <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1E40AF] border border-blue-200">
               Infrastruktur & Navigasi EV

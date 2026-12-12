@@ -174,7 +174,7 @@ export default function FuelCostCalculatorPage() {
 
   return (
     <AppShell>
-      <div className="max-w-[1180px]">
+      <div className="mx-auto w-full">
         {/* Header (Figma F06) */}
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
