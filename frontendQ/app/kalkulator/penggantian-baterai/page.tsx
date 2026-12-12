@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatRupiah as formatIdr, formatNumberId } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface EvModelOption {
   id: string;
@@ -470,6 +471,13 @@ export default function BatteryReplacementCostCalculatorPage() {
         }
       );
       setResult(res.data);
+      saveSimulationSnapshot({
+        module: "battery_replacement",
+        scenarioName: `Penggantian Baterai ${res.data.evModelName || `${res.data.batteryCapacityKwh} kWh`} (${res.data.horizonYears} tahun)`,
+        vehicleSummary: res.data.evModelName ? { evName: res.data.evModelName } : undefined,
+        inputs: payload,
+        result: res.data as unknown as Record<string, unknown>,
+      });
     } catch (err) {
       if (err instanceof ApiHttpError) {
         setErrorMsg(err.message);

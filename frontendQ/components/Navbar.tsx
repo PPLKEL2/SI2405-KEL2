@@ -28,6 +28,7 @@ export function Navbar() {
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
     { label: "Konsultasi", href: "/konsultasi" },
+    { label: "Laporan PDF", href: "/laporan" },
   ];
 
   const roleNavLinks =
@@ -57,7 +58,7 @@ export function Navbar() {
       : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="flex h-16 w-full items-center justify-between gap-4 px-5 lg:px-8">
         {/* Logo (Rata Kiri, sejajar dengan Sidebar) */}
         <Link

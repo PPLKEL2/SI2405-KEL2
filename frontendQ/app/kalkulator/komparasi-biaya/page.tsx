@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 const FALLBACK_BBM_TARIFFS = [
   { code: "BBM_PERTALITE_RON90", name: "Pertalite (RON 90)", category: "BBM", pricePerUnit: 10000 },
@@ -165,6 +166,12 @@ export default function ComparisonCalculatorPage() {
         body: JSON.stringify(payload),
       });
       setResult(res.data);
+      saveSimulationSnapshot({
+        module: "comparison",
+        scenarioName: `Komparasi Biaya BBM vs Listrik (${payload.dailyDistanceKm} km/hari)`,
+        inputs: payload,
+        result: res.data,
+      });
     } catch (err) {
       // ponytail: only surface backend validation errors; offline backend falls back to real-time local calc
       if (err instanceof ApiHttpError) {
