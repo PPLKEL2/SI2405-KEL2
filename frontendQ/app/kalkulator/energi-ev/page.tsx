@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface EvModel {
   id: string;
@@ -87,10 +88,6 @@ export default function EvEnergySimulatorPage() {
   const [homeChargingPercentage, setHomeChargingPercentage] = useState("50");
   const [homeTariffPerKwh, setHomeTariffPerKwh] = useState("1444.7");
   const [spkluTariffPerKwh, setSpkluTariffPerKwh] = useState("2466");
-  const [plnHomeTariffs, setPlnHomeTariffs] = useState<any[]>([]);
-  const [spkluTariffs, setSpkluTariffs] = useState<any[]>([]);
-  const [selectedPlnCode, setSelectedPlnCode] = useState<string>("PLN_R1_1300_2200VA");
-  const [selectedSpkluCode, setSelectedSpkluCode] = useState<string>("");
   const [manualError, setManualError] = useState<string | null>(null);
 
   const distInputRef = useRef<HTMLInputElement | null>(null);
@@ -103,6 +100,17 @@ export default function EvEnergySimulatorPage() {
       .then((res) => {
         const apiList = (res.data.evModels || []).filter(
           (m) => Number.isFinite(Number(m.consumptionKwh100km)) && Number(m.consumptionKwh100km) >= 1
+        );
+        if (apiList.length > 0) {
+          setEvModels(apiList);
+          const hasAlva = apiList.some((m) => m.id === "ev-alva-one");
+          if (!hasAlva) {
+            setSelectedEvId(apiList[0].id);
+            setConsumptionKwh100km(String(apiList[0].consumptionKwh100km));
+          }
+        }
+        const pln = (res.data.energyTariffs || []).find(
+          (t: any) => t.code === "PLN_R1_1300_2200VA"
         );
         if (apiList.length > 0) {
           setEvModels(apiList);
@@ -274,6 +282,73 @@ export default function EvEnergySimulatorPage() {
   const dailyKwhDecimals =
     dailyKwh % 1 === 0 ? 0 : Math.round(dailyKwh * 10) === dailyKwh * 10 ? 1 : 2;
 
+  useEffect(() => {
+    if (validationError || safeDist <= 0 || !selectedModel) return;
+    const annualKwh = Number(((safeDist * 365 * evEfficiencyKwh100km) / 100).toFixed(1));
+    const weightedTariffPerKwh = Math.round(homeShare * homeTariffIdr + spkluShare * spkluTariffIdr);
+    const totalCostDaily = Math.round(dailyKwh * weightedTariffPerKwh);
+    const totalCostAnnual = Math.round(annualKwh * weightedTariffPerKwh);
+    const timer = setTimeout(() => {
+      saveSimulationSnapshot({
+        module: "ev_energy",
+        scenarioName: `Energi EV ${selectedModel.brand} ${selectedModel.modelName} (${safeDist} km/hari)`,
+        vehicleSummary: {
+          evName: `${selectedModel.brand} ${selectedModel.modelName}`,
+          category: selectedModel.category === "Mobil" ? "Mobil" : "Motor",
+        },
+        inputs: {
+          evModelId: selectedModel.id,
+          consumptionKwh100km: evEfficiencyKwh100km,
+          dailyDistanceKm: safeDist,
+          homeChargingPercentage: homePct,
+          homeTariffPerKwh: homeTariffIdr,
+          spkluTariffPerKwh: spkluTariffIdr,
+        },
+        result: {
+          dailyDistanceKm: safeDist,
+          monthlyDistanceKm: Math.round(monthlyDistanceKm),
+          annualDistanceKm: Math.round(safeDist * 365),
+          consumptionKwh100km: Number(evEfficiencyKwh100km.toFixed(2)),
+          dailyKwh: Number(dailyKwh.toFixed(2)),
+          monthlyKwh: Number(monthlyKwh.toFixed(2)),
+          annualKwh,
+          homeChargingPercentage: homePct,
+          spkluChargingPercentage: spkluPct,
+          homeMonthlyKwh: Number(homeMonthlyKwh.toFixed(2)),
+          spkluMonthlyKwh: Number(spkluMonthlyKwh.toFixed(2)),
+          weightedTariffPerKwh,
+          homeCostMonthly,
+          spkluCostMonthly,
+          totalCostDaily,
+          totalCostMonthly: totalElectricityCostMonthly,
+          totalCostAnnual,
+          costPerKm: electricityCostPerKm,
+        },
+      });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [
+    validationError,
+    safeDist,
+    selectedModel,
+    evEfficiencyKwh100km,
+    homePct,
+    spkluPct,
+    homeTariffIdr,
+    spkluTariffIdr,
+    homeShare,
+    spkluShare,
+    dailyKwh,
+    monthlyKwh,
+    monthlyDistanceKm,
+    homeMonthlyKwh,
+    spkluMonthlyKwh,
+    homeCostMonthly,
+    spkluCostMonthly,
+    totalElectricityCostMonthly,
+    electricityCostPerKm,
+  ]);
+
   return (
     <AppShell>
       <div className="max-w-[1180px]">
@@ -424,68 +499,7 @@ export default function EvEnergySimulatorPage() {
                 onChange={(e) => setHomeChargingPercentage(e.target.value)}
                 className="h-2 w-full cursor-pointer accent-[#2563EB]"
               />
-
-              {/* Dropdown Golongan Listrik PLN Rumah (Superadmin PBI 69) */}
-              <div className="mt-3">
-                <div className="mb-1 flex items-center justify-between">
-                  <label htmlFor="pln-tariff-select" className="text-[11px] font-bold text-slate-700">
-                    Golongan Listrik PLN Rumah
-                  </label>
-                  <span className="inline-flex items-center gap-1 rounded bg-[#EEF5FF] px-1.5 py-0.5 text-[9px] font-semibold text-[#2563EB]">
-                    Tarif Superadmin
-                  </span>
-                </div>
-                <select
-                  id="pln-tariff-select"
-                  data-testid="pln-tariff-select"
-                  value={selectedPlnCode}
-                  onChange={(e) => {
-                    const code = e.target.value;
-                    setSelectedPlnCode(code);
-                    const found = plnHomeTariffs.find((t) => t.code === code);
-                    if (found) setHomeTariffPerKwh(String(found.pricePerUnit));
-                  }}
-                  className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
-                >
-                  {plnHomeTariffs.map((t) => (
-                    <option key={t.id || t.code} value={t.code}>
-                      {t.name} ({formatRupiah(Number(t.pricePerUnit))}/kWh)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Dropdown Tarif SPKLU (Superadmin PBI 69) */}
-              <div className="mt-2.5">
-                <div className="mb-1 flex items-center justify-between">
-                  <label htmlFor="spklu-tariff-select" className="text-[11px] font-bold text-slate-700">
-                    Pilihan Tarif SPKLU
-                  </label>
-                  <span className="inline-flex items-center gap-1 rounded bg-[#EEF5FF] px-1.5 py-0.5 text-[9px] font-semibold text-[#2563EB]">
-                    Tarif Superadmin
-                  </span>
-                </div>
-                <select
-                  id="spklu-tariff-select"
-                  data-testid="spklu-tariff-select"
-                  value={selectedSpkluCode}
-                  onChange={(e) => {
-                    const code = e.target.value;
-                    setSelectedSpkluCode(code);
-                    const found = spkluTariffs.find((t) => t.code === code);
-                    if (found) setSpkluTariffPerKwh(String(found.pricePerUnit));
-                  }}
-                  className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
-                >
-                  {spkluTariffs.map((t) => (
-                    <option key={t.id || t.code} value={t.code}>
-                      {t.name} ({formatRupiah(Number(t.pricePerUnit))}/kWh)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="mt-2.5 space-y-1 rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-600">
+              <div className="mt-2 space-y-1 rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-600">
                 <div className="flex items-center justify-between">
                   <span>Charging rumah ({homePct}%):</span>
                   <span className="num font-semibold text-slate-800">

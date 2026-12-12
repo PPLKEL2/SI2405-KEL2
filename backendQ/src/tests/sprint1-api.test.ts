@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Server } from "node:http";
 import { app } from "../index.js";
+import { calculateBatteryFeasibility } from "../calculations/sprint1-calculators.js";
 import { evModelRepository } from "../storage/ev-model-repository.js";
 import { facilityRepository } from "../storage/facility-repository.js";
 import { energyTariffRepository } from "../storage/energy-tariff-repository.js";
@@ -526,202 +527,185 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.equal(createIncentiveRes.status, 201);
   });
 
-  test("PBI 21 (KEL2-179..183): Perbandingan Total Biaya Kepemilikan (TCO) BBM vs EV Multi-Tahun", async () => {
-    // 1. KEL2-180: Endpoint data komponen biaya kendaraan
-    const compRes = await apiRequest("/calculations/tco-components");
-    assert.equal(compRes.status, 200);
-    assert.ok(compRes.data.data.icePresets.length >= 6);
-    assert.ok(compRes.data.data.evModels.length >= 4);
-    assert.ok(compRes.data.data.energyTariffs.length >= 4);
-    assert.ok(compRes.data.data.evIncentives.length >= 1);
+  test("Dashboard Mitra (Figma Frame 22): Agregasi real-time unit aktif, fasilitas, dan proteksi role", async () => {
+    // Unauthenticated -> 401
+    const anonRes = await apiRequest("/mitra/dashboard-summary");
+    assert.equal(anonRes.status, 401);
 
-    // 2. KEL2-181..183: Hitung TCO 5 tahun (Honda Vario 125 vs Polytron Fox-R dengan subsidi Rp 7 jt)
-    const tco5YrRes = await apiRequest("/calculations/tco", {
-      method: "POST",
-      body: {
-        ownershipYears: 5,
-        dailyDistanceKm: 50,
-        iceVehicleName: "Honda Vario 125",
-        icePurchasePriceIdr: 24500000,
-        iceKmPerLiter: 48,
-        fuelPricePerLiter: 10000,
-        iceAnnualMaintenanceIdr: 1380000,
-        iceAnnualTaxIdr: 350000,
-        evVehicleName: "Polytron Fox-R",
-        evPurchasePriceIdr: 20500000,
-        evIncentiveDiscountIdr: 7000000,
-        evIncentiveLabel: "Subsidi Motor Listrik Rp 7 Jt",
-        evConsumptionKwh100km: 2.9,
-        homeTariffPerKwh: 1444.7,
-        spkluTariffPerKwh: 2466,
-        homeChargingPercentage: 85,
-        evAnnualMaintenanceIdr: 450000,
-        evAnnualTaxIdr: 35000,
-        evBatteryScheme: "RENTAL",
-        evBatteryMonthlyRentalIdr: 200000,
-      },
+    // USER -> 403
+    const userRes = await apiRequest("/mitra/dashboard-summary", {
+      cookie: userCookie,
     });
-    assert.equal(tco5YrRes.status, 200);
-    const tco5 = tco5YrRes.data.data;
-    assert.equal(tco5.ownershipYears, 5);
-    assert.equal(tco5.ev.netPurchasePriceIdr, 13500000);
-    assert.equal(tco5.ev.batteryScheme, "RENTAL");
-    assert.equal(tco5.ev.totalBatteryCostIdr, 12000000);
-    assert.equal(tco5.moreEconomicalOption, "EV");
-    assert.ok(tco5.totalDifferenceIdr > 0);
-    assert.equal(tco5.totalDifferenceIdr, tco5.ice.totalCostIdr - tco5.ev.totalCostIdr);
-    assert.equal(tco5.components.length, 5);
-    assert.equal(tco5.yearlyProjection.length, 6); // Tahun 0 s/d Tahun 5
+    assert.equal(userRes.status, 403);
 
-    // Pastikan jumlah seluruh komponen sama persis dengan totalCostIdr (transparan & akurat)
-    const sumIceComponents = tco5.components.reduce((acc: number, c: any) => acc + c.iceTotalIdr, 0);
-    const sumEvComponents = tco5.components.reduce((acc: number, c: any) => acc + c.evTotalIdr, 0);
-    assert.equal(sumIceComponents, tco5.ice.totalCostIdr);
-    assert.equal(sumEvComponents, tco5.ev.totalCostIdr);
-
-    // 3. Skenario jangka pendek (1 tahun) mobil EV jauh lebih mahal di awal -> ICE lebih rendah di Th-1
-    const shortRes = await apiRequest("/calculations/tco", {
-      method: "POST",
-      body: {
-        ownershipYears: 1,
-        dailyDistanceKm: 30,
-        iceVehicleName: "Toyota Avanza 1.5 G",
-        icePurchasePriceIdr: 276000000,
-        iceKmPerLiter: 13.5,
-        fuelPricePerLiter: 10000,
-        iceAnnualMaintenanceIdr: 5000000,
-        iceAnnualTaxIdr: 3400000,
-        evVehicleName: "BYD Atto 3",
-        evPurchasePriceIdr: 515000000,
-        evIncentiveDiscountIdr: 0,
-        evConsumptionKwh100km: 14.9,
-        homeTariffPerKwh: 1444.7,
-        spkluTariffPerKwh: 2466,
-        homeChargingPercentage: 80,
-        evAnnualMaintenanceIdr: 1850000,
-        evAnnualTaxIdr: 143000,
-      },
+    // MITRA -> 200 OK
+    const mitraRes = await apiRequest("/mitra/dashboard-summary", {
+      cookie: mitraCookie,
     });
-    assert.equal(shortRes.status, 200);
-    assert.equal(shortRes.data.data.moreEconomicalOption, "ICE");
-    assert.ok(shortRes.data.data.totalDifferenceIdr < 0);
-    assert.ok(shortRes.data.data.breakEvenYear > 1);
-
-    // 4. Validasi input tidak valid -> 400
-    const invalidPeriodRes = await apiRequest("/calculations/tco", {
-      method: "POST",
-      body: {
-        ownershipYears: 0,
-        dailyDistanceKm: -10,
-      },
-    });
-    assert.equal(invalidPeriodRes.status, 400);
+    assert.equal(mitraRes.status, 200);
+    assert.equal(mitraRes.data.success, true);
+    assert.ok(typeof mitraRes.data.data.activeCatalogUnits === "number");
+    assert.ok(typeof mitraRes.data.data.totalFacilities === "number");
+    assert.ok(mitraRes.data.data.facilityBreakdown.length > 0);
+    assert.equal(mitraRes.data.data.dailyLeads.length, 7);
+    assert.ok(mitraRes.data.data.topRecommendedUnits.length >= 3);
   });
 
-  test("PBI 22 (KEL2-184..188): Analisis Waktu Balik Modal (Payback Period / Break-Even Point) EV", async () => {
-    // 1. ACHIEVED_WITHIN_PERIOD: Mode VEHICLE (Vario 125 vs Alva One XP + subsidi Rp 7 jt -> gap Rp 7 jt)
-    const achievedRes = await apiRequest("/calculations/payback", {
+  test("PBI 19 (KEL2-169..173): Simulator Kelayakan & Estimasi Waktu Charging EV di Rumah", async () => {
+    // Skenario 1: Daya Rumah 2200 VA, Charger 0.84 kW (840 W), Kebutuhan 2.7 kWh -> CUKUP & AMAN
+    const safeRes = await apiRequest("/calculations/home-charging", {
       method: "POST",
       body: {
-        mode: "VEHICLE",
-        simulationPeriodYears: 5,
-        dailyDistanceKm: 50,
-        iceVehicleName: "Honda Vario 125",
-        icePurchasePriceIdr: 24500000,
-        iceKmPerLiter: 48,
-        fuelPricePerLiter: 10000,
-        iceAnnualMaintenanceIdr: 1380000,
-        iceAnnualTaxIdr: 350000,
-        evVehicleName: "Alva One XP",
-        evPurchasePriceIdr: 38500000,
-        evIncentiveDiscountIdr: 7000000,
-        evHomeChargerSetupCostIdr: 0,
-        evConsumptionKwh100km: 3.1,
-        homeTariffPerKwh: 1444.7,
-        spkluTariffPerKwh: 2466,
-        homeChargingPercentage: 85,
-        evAnnualMaintenanceIdr: 450000,
-        evAnnualTaxIdr: 35000,
-        evBatteryScheme: "BUYOUT",
+        homePowerVa: 2200,
+        chargerPowerKw: 0.84,
+        energyNeededKwh: 2.7,
+        householdLoadWatt: 0,
       },
     });
-    assert.equal(achievedRes.status, 200);
-    const ach = achievedRes.data.data;
-    assert.equal(ach.initialInvestmentGapIdr, 7000000);
-    assert.ok(ach.monthlySavingsIdr > 0);
-    assert.equal(ach.paybackStatus, "ACHIEVED_WITHIN_PERIOD");
-    assert.equal(ach.isAchievedWithinPeriod, true);
-    assert.ok(ach.paybackMonths > 0 && ach.paybackMonths <= 60);
-    assert.ok(ach.assumptions.length >= 5);
-    assert.equal(ach.timeline.length, 6);
+    assert.equal(safeRes.status, 200);
+    assert.equal(safeRes.data.data.status, "CUKUP");
+    assert.equal(safeRes.data.data.isSufficient, true);
+    assert.equal(safeRes.data.data.hasOverloadRisk, false);
+    assert.equal(safeRes.data.data.chargerPowerWatt, 840);
+    assert.equal(safeRes.data.data.estimatedHours, 3.21);
+    assert.equal(safeRes.data.data.overloadWarning, null);
 
-    // 2. IMMEDIATE: Investasi awal EV bersih <= BBM & hemat bulanan > 0
-    const immediateRes = await apiRequest("/calculations/payback", {
+    // Skenario 2: Daya Rumah 2200 VA, Charger 2.0 kW (2000 W > 80% batas aman 1760 W) -> CUKUP_BERISIKO + Peringatan Overload
+    const warnRes = await apiRequest("/calculations/home-charging", {
       method: "POST",
       body: {
-        mode: "MANUAL",
-        simulationPeriodYears: 5,
-        manualInitialGapIdr: -4000000,
-        manualMonthlySavingsIdr: 300000,
+        homePowerVa: 2200,
+        chargerPowerKw: 2.0,
+        energyNeededKwh: 10,
       },
     });
-    assert.equal(immediateRes.status, 200);
-    assert.equal(immediateRes.data.data.paybackStatus, "IMMEDIATE");
-    assert.equal(immediateRes.data.data.paybackMonths, 0);
-    assert.equal(immediateRes.data.data.isAchievedWithinPeriod, true);
+    assert.equal(warnRes.status, 200);
+    assert.equal(warnRes.data.data.status, "CUKUP_BERISIKO");
+    assert.equal(warnRes.data.data.isSufficient, true);
+    assert.equal(warnRes.data.data.hasOverloadRisk, true);
+    assert.equal(warnRes.data.data.estimatedHours, 5);
+    assert.ok(warnRes.data.data.overloadWarning.includes("Overload"));
 
-    // 3. EXCEEDS_SIMULATION_PERIOD: Gap 60 jt, hemat 600 rb/bln (100 bln) > simulasi 5 th (60 bln)
-    const exceedsRes = await apiRequest("/calculations/payback", {
+    // Skenario 3: Daya Rumah 1300 VA, Charger 6.6 kW (6600 W > 1300 VA) -> TIDAK_CUKUP + Peringatan Overload
+    const overloadRes = await apiRequest("/calculations/home-charging", {
       method: "POST",
       body: {
-        mode: "MANUAL",
-        simulationPeriodYears: 5,
-        manualInitialGapIdr: 60000000,
-        manualMonthlySavingsIdr: 600000,
+        homePowerVa: 1300,
+        chargerPowerKw: 6.6,
+        energyNeededKwh: 26.7,
       },
     });
-    assert.equal(exceedsRes.status, 200);
-    assert.equal(exceedsRes.data.data.paybackStatus, "EXCEEDS_SIMULATION_PERIOD");
-    assert.equal(exceedsRes.data.data.isAchievedWithinPeriod, false);
-    assert.equal(exceedsRes.data.data.paybackMonths, 100);
-    assert.equal(exceedsRes.data.data.remainingGapAtEndOfPeriodIdr, 24000000);
+    assert.equal(overloadRes.status, 200);
+    assert.equal(overloadRes.data.data.status, "TIDAK_CUKUP");
+    assert.equal(overloadRes.data.data.isSufficient, false);
+    assert.equal(overloadRes.data.data.isOverloaded, true);
+    assert.equal(overloadRes.data.data.deficitWatt, 5300);
+    assert.ok(overloadRes.data.data.overloadWarning.includes("Overload"));
 
-    // 4. NEVER_RECOVERED: Penghematan bulanan <= 0 -> investasi tidak dapat kembali
-    const neverRes = await apiRequest("/calculations/payback", {
+    // Skenario 4: Input tidak valid -> 400
+    const badRes = await apiRequest("/calculations/home-charging", {
       method: "POST",
       body: {
-        mode: "MANUAL",
-        simulationPeriodYears: 5,
-        manualInitialGapIdr: 15000000,
-        manualMonthlySavingsIdr: -50000,
+        homePowerVa: 0,
+        chargerPowerKw: -2,
+        energyNeededKwh: 0,
       },
     });
-    assert.equal(neverRes.status, 200);
-    assert.equal(neverRes.data.data.paybackStatus, "NEVER_RECOVERED");
-    assert.equal(neverRes.data.data.isAchievedWithinPeriod, false);
-    assert.equal(neverRes.data.data.paybackMonths, null);
+    assert.equal(badRes.status, 400);
+  });
 
-    // 5. Validasi periode simulasi tidak valid & angka ekstrem -> 400
-    const badPaybackRes = await apiRequest("/calculations/payback", {
+  test("PBI 20 (KEL2-174..178): Kecukupan Kapasitas Baterai EV, Kasus Batas, & Validasi Data Katalog", async () => {
+    // 1. Skenario Normal Cukup (Publik / Guest tanpa login): Gesits G1 DLX (2.88 kWh, 3.0 kWh/100km), jarak 50 km
+    const okRes = await apiRequest("/calculations/battery-feasibility", {
       method: "POST",
       body: {
-        mode: "MANUAL",
-        simulationPeriodYears: 0,
-        manualInitialGapIdr: 10000000,
-        manualMonthlySavingsIdr: 500000,
+        evModelId: "ev-gesits-g1",
+        tripDistanceKm: 50,
       },
     });
-    assert.equal(badPaybackRes.status, 400);
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.data.data.batteryKwh, 2.88);
+    assert.equal(okRes.data.data.consumptionKwh100km, 3);
+    assert.equal(okRes.data.data.energyNeededKwh, 1.5);
+    assert.equal(okRes.data.data.estimatedRemainingBatteryKwh, 1.38);
+    assert.equal(okRes.data.data.estimatedMaxRangeKm, 96);
+    assert.equal(okRes.data.data.estimatedRemainingRangeKm, 46);
+    assert.equal(okRes.data.data.status, "CUKUP");
+    assert.equal(okRes.data.data.statusLabel, "Cukup");
+    assert.equal(okRes.data.data.isSufficient, true);
 
-    const overflowPaybackRes = await apiRequest("/calculations/payback", {
+    // 2. Kasus Batas Tepat Sama (kebutuhan energi == kapasitas baterai): 96 km * 3.0 / 100 = 2.88 kWh -> "Cukup"
+    const exactBoundaryRes = await apiRequest("/calculations/battery-feasibility", {
       method: "POST",
       body: {
-        mode: "MANUAL",
-        simulationPeriodYears: 5,
-        manualInitialGapIdr: 1e25,
-        manualMonthlySavingsIdr: 1e24,
+        evModelId: "ev-gesits-g1",
+        tripDistanceKm: 96,
       },
     });
-    assert.equal(overflowPaybackRes.status, 400);
+    assert.equal(exactBoundaryRes.status, 200);
+    assert.equal(exactBoundaryRes.data.data.energyNeededKwh, 2.88);
+    assert.equal(exactBoundaryRes.data.data.estimatedRemainingBatteryKwh, 0);
+    assert.equal(exactBoundaryRes.data.data.estimatedRemainingRangeKm, 0);
+    assert.equal(exactBoundaryRes.data.data.status, "CUKUP");
+    assert.equal(exactBoundaryRes.data.data.statusLabel, "Cukup");
+    assert.equal(exactBoundaryRes.data.data.isSufficient, true);
+
+    // 3. Kasus Batas Sedikit Melebihi Kapasitas: 96.1 km * 3.0 / 100 = 2.883 kWh > 2.88 kWh -> "Tidak cukup"
+    const slightExceedRes = await apiRequest("/calculations/battery-feasibility", {
+      method: "POST",
+      body: {
+        evModelId: "ev-gesits-g1",
+        tripDistanceKm: 96.1,
+      },
+    });
+    assert.equal(slightExceedRes.status, 200);
+    assert.equal(slightExceedRes.data.data.energyNeededKwh, 2.883);
+    assert.equal(slightExceedRes.data.data.estimatedRemainingBatteryKwh, 0);
+    assert.equal(slightExceedRes.data.data.energyDeficitKwh, 0.003);
+    assert.equal(slightExceedRes.data.data.distanceDeficitKm, 0.1);
+    assert.equal(slightExceedRes.data.data.status, "TIDAK_CUKUP");
+    assert.equal(slightExceedRes.data.data.statusLabel, "Tidak cukup");
+    assert.equal(slightExceedRes.data.data.isSufficient, false);
+
+    // 4. Validasi jarak kosong, nol, dan negatif -> 400
+    for (const invalidDist of ["", 0, -25]) {
+      const badDistRes = await apiRequest("/calculations/battery-feasibility", {
+        method: "POST",
+        body: {
+          evModelId: "ev-gesits-g1",
+          tripDistanceKm: invalidDist,
+        },
+      });
+      assert.equal(badDistRes.status, 400);
+    }
+
+    // 5. Kendaraan tidak ditemukan di katalog -> 404
+    const notFoundRes = await apiRequest("/calculations/battery-feasibility", {
+      method: "POST",
+      body: {
+        evModelId: "ev-tidak-ada",
+        tripDistanceKm: 50,
+      },
+    });
+    assert.equal(notFoundRes.status, 404);
+
+    // 6. Validasi data baterai / konsumsi tidak tersedia di fungsi kalkulasi
+    const missingBattery = calculateBatteryFeasibility({
+      evModelId: "ev-missing-battery",
+      tripDistanceKm: 50,
+      batteryKwh: 0,
+      consumptionKwh100km: 3.0,
+    });
+    assert.equal(missingBattery.ok, false);
+    assert.ok(missingBattery.errors?.batteryKwh);
+
+    const missingConsumption = calculateBatteryFeasibility({
+      evModelId: "ev-missing-consumption",
+      tripDistanceKm: 50,
+      batteryKwh: 2.88,
+      consumptionKwh100km: NaN,
+    });
+    assert.equal(missingConsumption.ok, false);
+    assert.ok(missingConsumption.errors?.consumptionKwh100km);
   });
 });

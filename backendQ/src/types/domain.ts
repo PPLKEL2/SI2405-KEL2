@@ -408,227 +408,509 @@ export interface FacilityRouteResult {
   calculationMethod: "OSRM_ROAD_NETWORK" | "GEODESIC_URBAN_MODEL";
 }
 
-// PBI 21 (KEL2-179..183): Perbandingan Total Biaya Kepemilikan (TCO) BBM vs EV Multi-Tahun
-export interface TcoCalculationInput {
-  ownershipYears: number;
-  dailyDistanceKm: number;
-  vehicleCategory?: VehicleCategory;
+// PBI 19 (KEL2-169..173): Kelayakan & Estimasi Waktu Charging EV di Rumah
+export type HomeChargingFeasibilityStatus =
+  | "CUKUP"
+  | "CUKUP_BERISIKO"
+  | "TIDAK_CUKUP";
 
-  // Komponen BBM (ICE)
-  icePresetId?: string;
-  iceVehicleName?: string;
-  icePurchasePriceIdr: number;
-  iceKmPerLiter: number;
-  fuelPricePerLiter: number;
-  iceAnnualMaintenanceIdr: number;
-  iceAnnualTaxIdr: number;
-
-  // Komponen EV
-  evModelId?: string;
-  evVehicleName?: string;
-  evPurchasePriceIdr: number;
-  evIncentiveDiscountIdr?: number;
-  evIncentiveLabel?: string;
-  evConsumptionKwh100km: number;
-  homeTariffPerKwh: number;
-  spkluTariffPerKwh: number;
-  homeChargingPercentage: number;
-  evAnnualMaintenanceIdr: number;
-  evAnnualTaxIdr: number;
-  evBatteryScheme?: "BUYOUT" | "RENTAL";
-  evBatteryMonthlyRentalIdr?: number;
-  evBatteryReplacementCostIdr?: number;
+export interface HomeChargingInput {
+  homePowerVa: number;
+  chargerPowerKw: number;
+  energyNeededKwh: number;
+  householdLoadWatt?: number;
+  homeTariffPerKwh?: number;
 }
 
-export interface TcoComponentBreakdown {
-  key: string;
-  label: string;
+export interface HomeChargingResult {
+  homePowerVa: number;
+  homePowerKw: number;
+  safeLimitWatt: number;
+  chargerPowerKw: number;
+  chargerPowerWatt: number;
+  householdLoadWatt: number;
+  totalLoadWatt: number;
+  remainingPowerWatt: number;
+  safeMarginWatt: number;
+  deficitWatt: number;
+  utilizationPercentage: number;
+  energyNeededKwh: number;
+  estimatedHours: number;
+  estimatedMinutesTotal: number;
+  durationFormatted: string;
+  isSufficient: boolean;
+  hasOverloadRisk: boolean;
+  isOverloaded: boolean;
+  status: HomeChargingFeasibilityStatus;
+  statusLabel: string;
+  ruleExplanation: string;
+  overloadWarning: string | null;
+  recommendedPlnVa: number;
+  estimatedChargingCostIdr: number;
+}
+
+// PBI 20 (KEL2-174..178): Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV
+export type BatteryFeasibilityStatus = "CUKUP" | "TIDAK_CUKUP";
+
+export interface BatteryFeasibilityInput {
+  evModelId: string;
+  tripDistanceKm: number;
+  evModelName?: string;
+  evCategory?: VehicleCategory;
+  batteryKwh: number;
+  consumptionKwh100km: number;
+}
+
+export interface BatteryFeasibilityResult {
+  evModelId: string;
+  evModelName: string;
+  evCategory?: VehicleCategory;
+  tripDistanceKm: number;
+  batteryKwh: number;
+  consumptionKwh100km: number;
+  assumptionLabel: string;
+  energyNeededKwh: number;
+  batteryUsedPercentage: number;
+  estimatedMaxRangeKm: number;
+  estimatedRemainingBatteryKwh: number;
+  estimatedRemainingPercentage: number;
+  estimatedRemainingRangeKm: number;
+  energyDeficitKwh: number;
+  distanceDeficitKm: number;
+  isSufficient: boolean;
+  status: BatteryFeasibilityStatus;
+  statusLabel: "Cukup" | "Tidak cukup";
+  explanation: string;
+}
+
+// PBI 17 (KEL2-81): Estimasi Penurunan Kapasitas Baterai EV
+export interface BatteryDegradationModelPreset {
+  id: string;
+  name: string;
+  chemistry: string;
+  annualDegradationRatePct: number;
+  warrantyThresholdSohPct: number;
   description: string;
-  iceTotalIdr: number;
-  evTotalIdr: number;
-  differenceIdr: number; // iceTotalIdr - evTotalIdr (>0 berarti EV lebih hemat pada komponen ini)
-  iceSharePct: number;
-  evSharePct: number;
+  usageProfile: string;
 }
 
-export interface TcoYearlyPoint {
+export interface BatteryDegradationInput {
+  evModelId?: string;
+  initialCapacityKwh: number;
+  degradationModelId: string;
+  projectionYears: number;
+  initialRangeKm?: number;
+}
+
+export interface BatteryYearlyProjectionPoint {
   year: number;
-  iceCumulativeIdr: number;
-  evCumulativeIdr: number;
-  cumulativeDifferenceIdr: number; // iceCumulativeIdr - evCumulativeIdr
-  evIsCheaper: boolean;
+  projectedCapacityKwh: number;
+  capacityLossKwh: number;
+  sohPercentage: number;
+  cumulativeDegradationPercentage: number;
+  projectedRangeKm?: number;
 }
 
-export interface TcoCalculationResult {
-  ownershipYears: number;
+export interface BatteryDegradationResult {
+  evModelId?: string;
+  evModelName?: string;
+  initialCapacityKwh: number;
+  projectedCapacityKwh: number;
+  capacityLossKwh: number;
+  initialSohPercentage: number;
+  projectedSohPercentage: number;
+  totalDegradationPercentage: number;
+  annualDegradationRatePct: number;
+  projectionYears: number;
+  degradationModelId: string;
+  degradationModelName: string;
+  chemistry: string;
+  warrantyThresholdSohPct: number;
+  healthStatus: "OPTIMAL" | "MODERATE" | "BELOW_WARRANTY";
+  healthStatusLabel: string;
+  initialRangeKm?: number;
+  projectedRangeKm?: number;
+  rangeLossKm?: number;
+  yearlyProjections: BatteryYearlyProjectionPoint[];
+  isEstimate: true;
+  estimationDisclaimer: string;
+}
+
+// PBI 18 (KEL2-80): Estimasi Biaya Penggantian Baterai EV
+export interface BatteryReplacementPricePreset {
+  id: string;
+  name: string;
+  chemistry: string;
+  vehicleCategory: ApplicableVehicleType;
+  pricePerKwhIdr: number;
+  installationFeeIdr: number;
+  unitLabel: string; // e.g., "Rp/kWh"
+  referencePeriod: string; // e.g., "Acuan Harga Pasar Semester I 2026"
+  warrantyYears: number;
+  estimatedLifespanYears: number;
+  description: string;
+}
+
+export interface BatteryReplacementCostInput {
+  evModelId?: string;
+  batteryCapacityKwh: number;
+  pricePresetId?: string;
+  customPricePerKwhIdr?: number;
+  customInstallationFeeIdr?: number;
+  horizonYears?: number;
+}
+
+export interface BatteryReplacementCostResult {
+  evModelId?: string;
+  evModelName?: string;
+  batteryCapacityKwh: number;
+  pricePresetId: string;
+  pricePresetName: string;
+  chemistry: string;
+  pricePerKwhIdr: number;
+  packCostIdr: number;
+  installationFeeIdr: number;
+  totalEstimatedCostIdr: number;
+  horizonYears: number;
+  annualReserveCostIdr: number;
+  monthlyReserveCostIdr: number;
+  currencyUnit: string; // "IDR (Rupiah)"
+  priceUnitLabel: string; // "Rp/kWh"
+  referencePeriod: string; // "Acuan Harga Pasar Semester I 2026"
+  horizonPeriodLabel: string; // e.g., "Horizon Perencanaan 8 Tahun"
+  warrantyYears: number;
+  estimatedLifespanYears: number;
+  isEstimate: true;
+  estimationBadgeLabel: string;
+  estimationDisclaimer: string;
+}
+
+// PBI 24: Laporan Hasil Simulasi dalam Bentuk PDF
+export type ReportSectionKey =
+  | "ringkasan"
+  | "penghematan_biaya"
+  | "perbandingan_biaya"
+  | "konsumsi_energi"
+  | "tco"
+  | "rekomendasi"
+  | "estimasi_emisi"
+  | "fasilitas_ev";
+
+export type SimulationModuleType =
+  | "comparison"
+  | "fuel_cost"
+  | "ice_maintenance"
+  | "ev_energy"
+  | "home_charging"
+  | "battery_feasibility"
+  | "battery_degradation"
+  | "battery_replacement"
+  | "consultation"
+  | "facility_route";
+
+export interface StoredSimulationRecord {
+  id: string;
+  module: SimulationModuleType;
+  scenarioName: string;
+  createdAt: string;
+  vehicleSummary?: {
+    iceName?: string;
+    evName?: string;
+    category?: VehicleCategory;
+  };
+  inputs: Record<string, unknown>;
+  result: Record<string, unknown>;
+}
+
+export interface ReportScenarioParams {
+  evModelId?: string;
+  icePresetId?: string;
+  dailyDistanceKm?: number;
+  ownershipYears?: number;
+  homeChargingPercentage?: number;
+  homePowerVa?: number;
+  fuelTypeCode?: string;
+}
+
+export interface ReportCompileInput {
+  selectedSections: ReportSectionKey[];
+  simulationIds?: string[];
+  simulationRecords?: StoredSimulationRecord[];
+  scenarioParams?: ReportScenarioParams;
+  preparedFor?: {
+    name?: string;
+    email?: string;
+    city?: string;
+  };
+}
+
+export interface ReportSourceInfo {
+  module: SimulationModuleType;
+  moduleLabel: string;
+  simulationId: string;
+  scenarioName: string;
+  createdAt: string;
+  isFromUserHistory: boolean;
+}
+
+export interface ReportSectionRingkasan {
   dailyDistanceKm: number;
+  monthlyDistanceKm: number;
   annualDistanceKm: number;
-  totalDistanceKm: number;
+  bbmMonthlyOperationalIdr: number;
+  evMonthlyOperationalIdr: number;
+  monthlySavingsIdr: number;
+  annualSavingsIdr: number;
+  savingsPercentage: number;
+  bbmCostPerKmIdr: number;
+  evCostPerKmIdr: number;
+  status: "SAVING" | "MORE_EXPENSIVE" | "EQUAL";
+  headlineConclusion: string;
+  sourceLabel: string;
+}
+
+export interface ReportSectionPenghematan {
+  energySavingsDailyIdr: number;
+  energySavingsMonthlyIdr: number;
+  energySavingsAnnualIdr: number;
+  maintenanceSavingsMonthlyIdr: number;
+  maintenanceSavingsAnnualIdr: number;
+  totalSavingsDailyIdr: number;
+  totalSavingsMonthlyIdr: number;
+  totalSavingsAnnualIdr: number;
+  threeYearSavingsIdr: number;
+  fiveYearSavingsIdr: number;
+  savingsPercentage: number;
+  otrPriceDifferenceIdr: number;
+  activeIncentiveDiscountIdr: number;
+  netPriceDifferenceIdr: number;
+  paybackMonths: number | null;
+  paybackLabel: string;
+  sourceLabel: string;
+}
+
+export interface ReportSectionPerbandingan {
   iceVehicleName: string;
   evVehicleName: string;
-  evIncentiveLabel: string | null;
+  fuelTypeLabel: string;
+  fuelPricePerLiter: number;
+  iceKmPerLiter: number;
+  evConsumptionKwh100km: number;
+  bbmDailyLiters: number;
+  bbmMonthlyLiters: number;
+  bbmAnnualLiters: number;
+  bbmEnergyMonthlyIdr: number;
+  bbmEnergyAnnualIdr: number;
+  evEnergyMonthlyIdr: number;
+  evEnergyAnnualIdr: number;
+  bbmMaintenanceMonthlyIdr: number;
+  bbmMaintenanceAnnualIdr: number;
+  evMaintenanceMonthlyIdr: number;
+  evMaintenanceAnnualIdr: number;
+  bbmTotalMonthlyIdr: number;
+  evTotalMonthlyIdr: number;
+  bbmTotalAnnualIdr: number;
+  evTotalAnnualIdr: number;
+  bbmCostPerKmIdr: number;
+  evCostPerKmIdr: number;
+  iceMaintenanceComponents: Array<{
+    name: string;
+    monthlyCostIdr: number;
+    annualCostIdr: number;
+  }>;
+  evMaintenanceComponents: Array<{
+    name: string;
+    monthlyCostIdr: number;
+    annualCostIdr: number;
+  }>;
+  sourceLabel: string;
+}
 
-  // Ringkasan Total Biaya Kepemilikan (TCO)
-  ice: {
-    purchasePriceIdr: number;
-    annualEnergyCostIdr: number;
-    totalEnergyCostIdr: number;
-    annualMaintenanceIdr: number;
-    totalMaintenanceIdr: number;
-    annualTaxIdr: number;
-    totalTaxIdr: number;
-    annualOperationalIdr: number;
-    totalOperationalIdr: number;
-    totalCostIdr: number;
-    costPerYearIdr: number;
-    costPerMonthIdr: number;
-    costPerKmIdr: number;
+export interface ReportSectionKonsumsiEnergi {
+  consumptionKwh100km: number;
+  dailyKwh: number;
+  monthlyKwh: number;
+  annualKwh: number;
+  homeChargingPercentage: number;
+  spkluChargingPercentage: number;
+  homeMonthlyKwh: number;
+  spkluMonthlyKwh: number;
+  homeTariffPerKwh: number;
+  spkluTariffPerKwh: number;
+  weightedTariffPerKwh: number;
+  homeCostMonthlyIdr: number;
+  spkluCostMonthlyIdr: number;
+  totalEnergyCostMonthlyIdr: number;
+  totalEnergyCostAnnualIdr: number;
+  homeChargingFeasibility?: {
+    homePowerVa: number;
+    chargerPowerKw: number;
+    status: HomeChargingFeasibilityStatus;
+    statusLabel: string;
+    durationFormatted: string;
+    utilizationPercentage: number;
+    recommendedPlnVa: number;
+    estimatedChargingCostIdr: number;
+    overloadWarning: string | null;
   };
-  ev: {
-    grossPurchasePriceIdr: number;
-    incentiveDiscountIdr: number;
-    netPurchasePriceIdr: number;
-    blendedTariffPerKwh: number;
-    annualEnergyCostIdr: number;
-    totalEnergyCostIdr: number;
-    annualMaintenanceIdr: number;
-    totalMaintenanceIdr: number;
-    annualTaxIdr: number;
-    totalTaxIdr: number;
-    batteryScheme: "BUYOUT" | "RENTAL";
-    batteryMonthlyRentalIdr: number;
-    annualBatteryCostIdr: number;
-    totalBatteryCostIdr: number;
-    annualOperationalIdr: number;
-    totalOperationalIdr: number;
-    totalCostIdr: number;
-    costPerYearIdr: number;
-    costPerMonthIdr: number;
-    costPerKmIdr: number;
+  batteryRangeFeasibility?: {
+    evModelName: string;
+    tripDistanceKm: number;
+    batteryKwh: number;
+    estimatedMaxRangeKm: number;
+    energyNeededKwh: number;
+    batteryUsedPercentage: number;
+    estimatedRemainingRangeKm: number;
+    status: "CUKUP" | "TIDAK_CUKUP";
+    statusLabel: string;
+    explanation: string;
   };
-
-  // Selisih Total Biaya & Analisis Jangka Panjang
-  totalDifferenceIdr: number; // ice.totalCostIdr - ev.totalCostIdr (positif = EV lebih hemat)
-  absoluteDifferenceIdr: number;
-  savingsPercentage: number;
-  moreEconomicalOption: "EV" | "ICE" | "EQUAL";
-  annualOperationalSavingsIdr: number;
-  monthlyOperationalSavingsIdr: number;
-  initialPriceGapIdr: number; // ev.netPurchasePriceIdr - ice.purchasePriceIdr
-  breakEvenMonths: number | null;
-  breakEvenYear: number | null;
-  recommendationSummary: string;
-
-  // Rincian Transparan & Proyeksi Tahunan
-  components: TcoComponentBreakdown[];
-  yearlyProjection: TcoYearlyPoint[];
+  sourceLabel: string;
 }
 
-// PBI 22 (KEL2-184..188): Analisis Waktu Balik Modal (Payback Period / Break-Even Point) EV
-export type PaybackStatus =
-  | "IMMEDIATE"
-  | "ACHIEVED_WITHIN_PERIOD"
-  | "EXCEEDS_SIMULATION_PERIOD"
-  | "NEVER_RECOVERED";
-
-export type FinancialFeasibilityRating =
-  | "SANGAT_LAYAK"
-  | "LAYAK"
-  | "PERLU_PERTIMBANGAN"
-  | "TIDAK_LAYAK";
-
-export interface PaybackCalculationInput {
-  mode?: "VEHICLE" | "MANUAL";
-  simulationPeriodYears: number;
-
-  // Mode MANUAL (langsung memasukkan selisih investasi awal & penghematan berkala)
-  manualInitialGapIdr?: number;
-  manualMonthlySavingsIdr?: number;
-
-  // Mode VEHICLE (otomatis mengambil dari komponen BBM vs EV)
-  vehicleCategory?: VehicleCategory;
-  dailyDistanceKm?: number;
-  iceVehicleName?: string;
-  icePurchasePriceIdr?: number;
-  iceKmPerLiter?: number;
-  fuelPricePerLiter?: number;
-  iceAnnualMaintenanceIdr?: number;
-  iceAnnualTaxIdr?: number;
-
-  evVehicleName?: string;
-  evPurchasePriceIdr?: number;
-  evIncentiveDiscountIdr?: number;
-  evIncentiveLabel?: string;
-  evHomeChargerSetupCostIdr?: number;
-  evConsumptionKwh100km?: number;
-  homeTariffPerKwh?: number;
-  spkluTariffPerKwh?: number;
-  homeChargingPercentage?: number;
-  evAnnualMaintenanceIdr?: number;
-  evAnnualTaxIdr?: number;
-  evBatteryScheme?: "BUYOUT" | "RENTAL";
-  evBatteryMonthlyRentalIdr?: number;
-}
-
-export interface PaybackAssumptionItem {
-  key: string;
-  label: string;
-  value: string;
-  note?: string;
-}
-
-export interface PaybackTimelinePoint {
-  year: number;
-  month: number;
-  cumulativeSavingsIdr: number;
-  remainingGapIdr: number;
-  netBalanceIdr: number; // cumulativeSavingsIdr - initialInvestmentGapIdr
-  recoveryPct: number;
-  isRecovered: boolean;
-}
-
-export interface PaybackCalculationResult {
-  mode: "VEHICLE" | "MANUAL";
-  simulationPeriodYears: number;
-  simulationPeriodMonths: number;
-
-  // KEL2-184: Data Investasi Awal & Penghematan Berkala
-  iceInitialInvestmentIdr: number;
-  evGrossPurchasePriceIdr: number;
+export interface ReportSectionTco {
+  ownershipYears: number;
+  icePurchasePriceIdr: number;
+  iceTotalFuelIdr: number;
+  iceTotalMaintenanceIdr: number;
+  iceTotalTcoIdr: number;
+  evOtrPriceIdr: number;
   evIncentiveDiscountIdr: number;
-  evHomeChargerSetupCostIdr: number;
-  evNetInitialInvestmentIdr: number;
-  initialInvestmentGapIdr: number; // evNetInitialInvestmentIdr - iceInitialInvestmentIdr
-
-  iceMonthlyOperationalIdr: number;
-  evMonthlyOperationalIdr: number;
-  monthlySavingsIdr: number; // iceMonthlyOperationalIdr - evMonthlyOperationalIdr
-  annualSavingsIdr: number;
-
-  // KEL2-185, 186, 187: Hasil Waktu Balik Modal & Status Kelayakan
-  paybackStatus: PaybackStatus;
-  statusLabel: string;
-  statusDescription: string;
-  isAchievedWithinPeriod: boolean;
-  paybackMonthsExact: number | null;
-  paybackMonths: number | null;
-  paybackYearsExact: number | null;
-  paybackYearsPart: number | null;
-  paybackRemainingMonths: number | null;
-  paybackFormatted: string;
-
-  // Ringkasan Akhir Periode Simulasi
-  totalSavingsInPeriodIdr: number;
-  recoveryPercentageInPeriod: number;
-  remainingGapAtEndOfPeriodIdr: number;
-  netProfitAtEndOfPeriodIdr: number;
-  financialFeasibility: FinancialFeasibilityRating;
-  feasibilityLabel: string;
-  recommendationNote: string;
-
-  // KEL2-188: Rumus & Asumsi Perhitungan Transparan
-  formulaSummary: string;
-  assumptions: PaybackAssumptionItem[];
-  timeline: PaybackTimelinePoint[];
+  evEffectivePurchasePriceIdr: number;
+  evTotalEnergyIdr: number;
+  evTotalMaintenanceIdr: number;
+  evTotalTcoIdr: number;
+  tcoDifferenceIdr: number;
+  tcoWinner: "EV" | "ICE" | "EQUAL";
+  appliedIncentives: Array<{
+    name: string;
+    calculationBasis: string;
+    estimatedBenefitIdr: number;
+  }>;
+  batteryDegradation?: {
+    projectionYears: number;
+    initialCapacityKwh: number;
+    projectedCapacityKwh: number;
+    projectedSohPercentage: number;
+    totalDegradationPercentage: number;
+    degradationModelName: string;
+    healthStatusLabel: string;
+  };
+  batteryReplacement?: {
+    batteryCapacityKwh: number;
+    pricePresetName: string;
+    totalEstimatedCostIdr: number;
+    horizonYears: number;
+    annualReserveCostIdr: number;
+    monthlyReserveCostIdr: number;
+  };
+  sourceLabel: string;
 }
+
+export interface ReportSectionRekomendasi {
+  recommendedEv: {
+    id: string;
+    brand: string;
+    modelName: string;
+    category: VehicleCategory;
+    otrPriceIdr: number;
+    batteryKwh: number;
+    consumptionKwh100km: number;
+    wltpRangeKm: number;
+    motorPowerKw: number;
+    chargerType: string;
+    warrantyLabel: string;
+    promoLabel?: string;
+  };
+  suitabilityLabel: string;
+  suitabilityReason: string;
+  chargeCycleDays: number;
+  alternativeEvs: Array<{
+    id: string;
+    brand: string;
+    modelName: string;
+    otrPriceIdr: number;
+    wltpRangeKm: number;
+    batteryKwh: number;
+    consumptionKwh100km: number;
+    promoLabel?: string;
+  }>;
+  sourceLabel: string;
+}
+
+export interface ReportSectionEmisi {
+  iceEmissionFactorKgPerLiter: number;
+  evGridEmissionFactorKgPerKwh: number;
+  annualIceLiters: number;
+  annualEvKwh: number;
+  annualIceCo2Kg: number;
+  annualEvCo2Kg: number;
+  annualCo2SavedKg: number;
+  fiveYearCo2SavedKg: number;
+  reductionPercentage: number;
+  equivalentTreesPerYear: number;
+  sourceLabel: string;
+}
+
+export interface ReportSectionFasilitas {
+  routeSimulation?: {
+    originLabel: string;
+    destinationName: string;
+    travelMode: "Motor" | "Mobil";
+    distanceFormatted: string;
+    durationFormatted: string;
+    facilityCategory?: string;
+    facilityAddress?: string;
+    activeTariffLabel?: string;
+  };
+  nearbyFacilities: Array<{
+    id: number;
+    name: string;
+    category: FacilityCategory;
+    city: string;
+    address: string;
+    operator: string;
+    powerSpec: string;
+    operatingHours: string;
+    activeTariffLabel?: string;
+  }>;
+  totalActiveFacilities: number;
+  sourceLabel: string;
+}
+
+export interface CompiledPdfReport {
+  meta: {
+    reportId: string;
+    simulationId: string;
+    scenarioName: string;
+    generatedAt: string;
+    generatedAtFormatted: string;
+    preparedFor: {
+      name: string;
+      email?: string;
+      city?: string;
+    };
+    comparedVehicles: {
+      iceName: string;
+      evName: string;
+      category: VehicleCategory;
+      fuelTypeLabel: string;
+    };
+    includedSources: ReportSourceInfo[];
+  };
+  selectedSections: ReportSectionKey[];
+  sections: {
+    ringkasan?: ReportSectionRingkasan;
+    penghematan_biaya?: ReportSectionPenghematan;
+    perbandingan_biaya?: ReportSectionPerbandingan;
+    konsumsi_energi?: ReportSectionKonsumsiEnergi;
+    tco?: ReportSectionTco;
+    rekomendasi?: ReportSectionRekomendasi;
+    estimasi_emisi?: ReportSectionEmisi;
+    fasilitas_ev?: ReportSectionFasilitas;
+  };
+}
+
+
+
 

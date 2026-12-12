@@ -6,6 +6,7 @@ import InteractiveLeafletMap, {
   type MapFacilityMarker,
 } from "@/components/InteractiveLeafletMap";
 import { apiFetch, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface OriginPreset {
   id: string;
@@ -219,6 +220,24 @@ export default function PetaFasilitasEvPage() {
         }),
       });
       setRouteResult(res.data);
+      saveSimulationSnapshot({
+        module: "facility_route",
+        scenarioName: `Rute ke ${selectedFacility.name} (${travelMode})`,
+        vehicleSummary: { category: travelMode },
+        inputs: {
+          originLat: latNum,
+          originLon: lonNum,
+          originLabel,
+          facilityId: selectedFacility.id,
+          facilityCategory: selectedFacility.category,
+          facilityAddress: selectedFacility.address,
+          travelMode,
+          activeTariffLabel: activeTariff
+            ? `${formatRupiah(activeTariff.priceIdr)}/${activeTariff.unit} (${activeTariff.serviceType})`
+            : undefined,
+        },
+        result: res.data,
+      });
     } catch (err: any) {
       setRouteResult(null);
       setRouteError(

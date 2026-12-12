@@ -262,7 +262,12 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
   }
   if (!address) errors.address = "Alamat fasilitas wajib diisi.";
   if (!operatingHours) errors.operatingHours = "Jam operasional wajib diisi.";
+  /* Legacy contact/lat/lon validation (replaced below)
   if (!contact) errors.contact = "Kontak fasilitas wajib diisi.";
+  else if (!/^(?=.*\d)[0-9+()\-/\s]+$/.test(contact)) {
+    errors.contact =
+      "Kontak fasilitas hanya boleh berisi angka dan format telepon yang valid.";
+  }
 
   const latitude = Number(input.latitude);
   const longitude = Number(input.longitude);
@@ -285,6 +290,48 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
     longitude > 180
   ) {
     errors.longitude = "Longitude harus berupa angka antara -180 s.d. 180.";
+  }
+  */
+
+  const digitCount = (contact.match(/\d/g) || []).length;
+  if (!contact) {
+    errors.contact = "Kontak layanan fasilitas wajib diisi.";
+  } else if (/[a-zA-Z]/.test(contact) || !/^(?=.*\d)[0-9+()\-/\s.]+$/.test(contact)) {
+    errors.contact =
+      "Kontak layanan tidak valid: hanya boleh berisi angka dan simbol telepon (+, -, (), /), tidak boleh berisi huruf.";
+  } else if (digitCount < 3 || digitCount > 20) {
+    errors.contact =
+      "Kontak layanan harus memiliki minimal 3 digit dan maksimal 20 digit angka.";
+  }
+
+  const rawLatStr =
+    input.latitude === undefined || input.latitude === null
+      ? ""
+      : String(input.latitude).trim();
+  const rawLonStr =
+    input.longitude === undefined || input.longitude === null
+      ? ""
+      : String(input.longitude).trim();
+
+  const latitude = Number(rawLatStr);
+  const longitude = Number(rawLonStr);
+
+  if (rawLatStr === "") {
+    errors.latitude = "Latitude wajib diisi.";
+  } else if (!Number.isFinite(latitude)) {
+    errors.latitude =
+      "Latitude tidak valid: harus berupa angka (contoh: -6.2088), tidak boleh berisi huruf/karakter.";
+  } else if (latitude < -90 || latitude > 90) {
+    errors.latitude = "Latitude harus berada dalam rentang -90 s.d. 90.";
+  }
+
+  if (rawLonStr === "") {
+    errors.longitude = "Longitude wajib diisi.";
+  } else if (!Number.isFinite(longitude)) {
+    errors.longitude =
+      "Longitude tidak valid: harus berupa angka (contoh: 106.8456), tidak boleh berisi huruf/karakter.";
+  } else if (longitude < -180 || longitude > 180) {
+    errors.longitude = "Longitude harus berada dalam rentang -180 s.d. 180.";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -523,6 +570,20 @@ class FacilityRepository {
     return this.facilities[idx];
   }
 
+  public deleteFacility(id: number): EvFacility | null {
+    this.ensureInitialized();
+    const idx = this.facilities.findIndex((f) => f.id === id);
+    if (idx === -1) return null;
+
+    const [deleted] = this.facilities.splice(idx, 1);
+    this.serviceTariffs = this.serviceTariffs.filter(
+      (tariff) => tariff.facilityId !== id
+    );
+    this.saveFacilities();
+    this.saveServiceTariffs();
+    return deleted;
+  }
+
   // PBI 06: Manajemen Harga Layanan Fasilitas EV
   public listServiceTariffs(filters: {
     facilityId?: number;
@@ -609,9 +670,24 @@ class FacilityRepository {
       errors.unit = `Satuan untuk ${serviceType} harus berupa ${unit}.`;
     }
 
+    /* Legacy priceIdr validation (replaced below)
     const priceIdr = Number(input.priceIdr);
     if (!Number.isFinite(priceIdr) || priceIdr <= 0) {
       errors.priceIdr = "Nilai tarif layanan harus berupa angka positif (> 0).";
+    }
+    */
+    const rawPriceStr =
+      input.priceIdr === undefined || input.priceIdr === null
+        ? ""
+        : String(input.priceIdr).trim();
+    const priceIdr = Number(rawPriceStr);
+    if (rawPriceStr === "") {
+      errors.priceIdr = "Harga layanan wajib diisi.";
+    } else if (!Number.isFinite(priceIdr)) {
+      errors.priceIdr =
+        "Harga layanan tidak valid: harus berupa angka (tidak boleh berisi huruf/karakter).";
+    } else if (priceIdr <= 0 || priceIdr > 10000000) {
+      errors.priceIdr = "Nilai tarif layanan harus berupa angka positif (> Rp 0).";
     }
 
     const validFrom = String(input.validFrom ?? "").trim();
@@ -693,6 +769,16 @@ class FacilityRepository {
     this.serviceTariffs.push(created);
     this.saveServiceTariffs();
     return { ok: true, data: created };
+  }
+
+  public deleteServiceTariff(id: number): FacilityServiceTariff | null {
+    this.ensureInitialized();
+    const idx = this.serviceTariffs.findIndex((t) => t.id === id);
+    if (idx === -1) return null;
+
+    const [deleted] = this.serviceTariffs.splice(idx, 1);
+    this.saveServiceTariffs();
+    return deleted;
   }
 
   public resetToDefaultSeed(): void {

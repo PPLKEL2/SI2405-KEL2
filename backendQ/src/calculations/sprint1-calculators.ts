@@ -1,4 +1,11 @@
 import type {
+  BatteryDegradationInput,
+  BatteryDegradationResult,
+  BatteryFeasibilityInput,
+  BatteryFeasibilityResult,
+  BatteryReplacementCostInput,
+  BatteryReplacementCostResult,
+  BatteryYearlyProjectionPoint,
   ComparisonInput,
   ComparisonResult,
   EvEnergyInput,
@@ -7,12 +14,17 @@ import type {
   FacilityRouteResult,
   FuelCostInput,
   FuelCostResult,
+  HomeChargingFeasibilityStatus,
+  HomeChargingInput,
+  HomeChargingResult,
   IceMaintenanceInput,
   IceMaintenanceResult,
   MaintenanceComponentItem,
   MaintenanceComparisonData,
 } from "../types/domain.js";
 import {
+  BATTERY_DEGRADATION_MODELS,
+  BATTERY_REPLACEMENT_PRICE_PRESETS,
   ICE_VEHICLE_PRESETS,
   EV_MAINTENANCE_PRESETS,
 } from "../data/reference-presets.js";
@@ -634,4 +646,566 @@ export function computeFacilityRouteLocal(input: {
     },
   };
 }
+
+// PBI 19 (KEL2-169..173): Simulator Kelayakan & Estimasi Waktu Charging EV di Rumah
+const PLN_POWER_TIERS_VA = [
+  450, 900, 1300, 2200, 3500, 4400, 5500, 6600, 7700, 11000, 13200, 16500, 23000,
+];
+
+export function calculateHomeCharging(input: Partial<HomeChargingInput>): {
+  ok: boolean;
+  data?: HomeChargingResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+
+  const rawHomePower = Number(input.homePowerVa);
+  if (!Number.isFinite(rawHomePower) || rawHomePower <= 0 || rawHomePower > 200000) {
+    errors.homePowerVa = "Daya listrik rumah wajib diisi angka lebih besar dari 0 VA.";
+  }
+
+  const rawChargerPower = Number(input.chargerPowerKw);
+  if (!Number.isFinite(rawChargerPower) || rawChargerPower <= 0 || rawChargerPower > 100000) {
+    errors.chargerPowerKw = "Daya charger wajib diisi angka lebih besar dari 0 kW (atau Watt).";
+  }
+
+  const energyNeededKwh = Number(input.energyNeededKwh);
+  if (!Number.isFinite(energyNeededKwh) || energyNeededKwh <= 0 || energyNeededKwh > 500) {
+    errors.energyNeededKwh = "Kebutuhan energi wajib diisi angka lebih besar dari 0 kWh.";
+  }
+
+  const rawHouseholdLoad =
+    input.householdLoadWatt !== undefined && String(input.householdLoadWatt).trim() !== ""
+      ? Number(input.householdLoadWatt)
+      : 0;
+  if (!Number.isFinite(rawHouseholdLoad) || rawHouseholdLoad < 0 || rawHouseholdLoad > 100000) {
+    errors.householdLoadWatt = "Beban peralatan rumah tangga tidak boleh bernilai negatif.";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  // ponytail: dual-unit normalization so both VA/Watt (>=100) and kVA/kW (<100) work seamlessly
+  const homePowerVa =
+    rawHomePower < 100 ? Math.round(rawHomePower * 1000) : Math.round(rawHomePower);
+  const homePowerKw = Number((homePowerVa / 1000).toFixed(2));
+
+  const chargerPowerKw =
+    rawChargerPower >= 100
+      ? Number((rawChargerPower / 1000).toFixed(3))
+      : Number(rawChargerPower.toFixed(3));
+  const chargerPowerWatt = Math.round(chargerPowerKw * 1000);
+
+  const householdLoadWatt = Math.round(rawHouseholdLoad);
+  const totalLoadWatt = chargerPowerWatt + householdLoadWatt;
+
+  // Batas aman beban kontinu instalasi rumah tangga & MCB PLN = 80% kapasitas terpasang
+  const safeLimitWatt = Math.round(homePowerVa * 0.8);
+  const remainingPowerWatt = homePowerVa - totalLoadWatt;
+  const safeMarginWatt = safeLimitWatt - totalLoadWatt;
+  const deficitWatt = Math.max(0, totalLoadWatt - homePowerVa);
+  const utilizationPercentage = Number(((totalLoadWatt / homePowerVa) * 100).toFixed(1));
+
+  // KEL2-170: Estimasi waktu charging = Kebutuhan Energi (kWh) / Daya Charger (kW)
+  const rawHours = energyNeededKwh / chargerPowerKw;
+  const estimatedHours = Number(rawHours.toFixed(2));
+  const estimatedMinutesTotal = Math.max(1, Math.round(rawHours * 60));
+  const hoursPart = Math.floor(estimatedMinutesTotal / 60);
+  const minsPart = estimatedMinutesTotal % 60;
+  const durationFormatted =
+    hoursPart === 0
+      ? `${minsPart} menit`
+      : minsPart === 0
+      ? `${hoursPart} jam`
+      : `${hoursPart} jam ${minsPart} menit`;
+
+  const requiredMinVa = Math.ceil(totalLoadWatt / 0.8);
+  const recommendedPlnVa =
+    PLN_POWER_TIERS_VA.find((tier) => tier >= requiredMinVa) ||
+    Math.ceil(requiredMinVa / 1000) * 1000;
+
+  // KEL2-171, KEL2-172, KEL2-173: Evaluasi kecukupan daya, status kelayakan, & peringatan overload
+  let isSufficient = true;
+  let hasOverloadRisk = false;
+  let isOverloaded = false;
+  let status: HomeChargingFeasibilityStatus = "CUKUP";
+  let statusLabel = "Cukup — Layak untuk Charging di Rumah";
+  let ruleExplanation = `Total beban charging (${totalLoadWatt.toLocaleString("id-ID")} W) berada di bawah batas aman kontinu 80% daya rumah (${safeLimitWatt.toLocaleString("id-ID")} VA dari ${homePowerVa.toLocaleString("id-ID")} VA).`;
+  let overloadWarning: string | null = null;
+
+  if (totalLoadWatt > homePowerVa) {
+    isSufficient = false;
+    hasOverloadRisk = true;
+    isOverloaded = true;
+    status = "TIDAK_CUKUP";
+    statusLabel = "Tidak Cukup — Daya Rumah Tidak Memadai";
+    ruleExplanation = `Total kebutuhan daya (${totalLoadWatt.toLocaleString("id-ID")} W) melebihi kapasitas daya listrik rumah terpasang (${homePowerVa.toLocaleString("id-ID")} VA) sebesar ${deficitWatt.toLocaleString("id-ID")} VA.`;
+    overloadWarning = `Peringatan Overload: Daya charger (${chargerPowerWatt.toLocaleString("id-ID")} W)${
+      householdLoadWatt > 0
+        ? ` ditambah beban rumah (${householdLoadWatt.toLocaleString("id-ID")} W)`
+        : ""
+    } mencapai ${utilizationPercentage}% dari kapasitas meteran ${homePowerVa.toLocaleString("id-ID")} VA (kurang ${deficitWatt.toLocaleString("id-ID")} VA). Pengisian akan menyebabkan overload dan MCB meteran PLN langsung trip (listrik padam). Disarankan tambah daya PLN minimal ke ${recommendedPlnVa.toLocaleString("id-ID")} VA atau gunakan charger berdaya lebih rendah.`;
+  } else if (totalLoadWatt > safeLimitWatt) {
+    isSufficient = true;
+    hasOverloadRisk = true;
+    isOverloaded = false;
+    status = "CUKUP_BERISIKO";
+    statusLabel = "Cukup — Waspada Potensi Overload";
+    ruleExplanation = `Daya rumah (${homePowerVa.toLocaleString("id-ID")} VA) secara teknis cukup untuk menampung beban (${totalLoadWatt.toLocaleString("id-ID")} W), namun melewati batas aman beban kontinu 80% (${safeLimitWatt.toLocaleString("id-ID")} VA).`;
+    overloadWarning = `Peringatan Potensi Overload: Beban pengisian memakan ${utilizationPercentage}% kapasitas daya rumah dan hanya menyisakan ${remainingPowerWatt.toLocaleString("id-ID")} VA. Berisiko terjadi overload (MCB trip) apabila peralatan listrik rumah tangga lain menyala bersamaan. Matikan perangkat berdaya besar saat charging atau naikkan daya PLN ke ${recommendedPlnVa.toLocaleString("id-ID")} VA.`;
+  }
+
+  const defaultTariff =
+    homePowerVa <= 900 ? 1352 : homePowerVa <= 2200 ? 1444.7 : 1699.53;
+  const tariffPerKwh =
+    Number.isFinite(Number(input.homeTariffPerKwh)) && Number(input.homeTariffPerKwh) > 0
+      ? Number(input.homeTariffPerKwh)
+      : defaultTariff;
+  const estimatedChargingCostIdr = Math.round(energyNeededKwh * tariffPerKwh);
+
+  return {
+    ok: true,
+    data: {
+      homePowerVa,
+      homePowerKw,
+      safeLimitWatt,
+      chargerPowerKw,
+      chargerPowerWatt,
+      householdLoadWatt,
+      totalLoadWatt,
+      remainingPowerWatt,
+      safeMarginWatt,
+      deficitWatt,
+      utilizationPercentage,
+      energyNeededKwh: Number(energyNeededKwh.toFixed(2)),
+      estimatedHours,
+      estimatedMinutesTotal,
+      durationFormatted,
+      isSufficient,
+      hasOverloadRisk,
+      isOverloaded,
+      status,
+      statusLabel,
+      ruleExplanation,
+      overloadWarning,
+      recommendedPlnVa,
+      estimatedChargingCostIdr,
+    },
+  };
+}
+
+// PBI 20 (KEL2-174..178): Kalkulator Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV
+export function calculateBatteryFeasibility(input: Partial<BatteryFeasibilityInput>): {
+  ok: boolean;
+  data?: BatteryFeasibilityResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+
+  const evModelId = String(input.evModelId ?? "").trim();
+  if (!evModelId) {
+    errors.evModelId = "Kendaraan EV aktif dari katalog wajib dipilih.";
+  }
+
+  const rawTrip = input.tripDistanceKm;
+  const tripDistanceKm =
+    rawTrip !== undefined && String(rawTrip).trim() !== "" ? Number(rawTrip) : NaN;
+  if (!Number.isFinite(tripDistanceKm) || tripDistanceKm <= 0 || tripDistanceKm > 5000) {
+    errors.tripDistanceKm = "Jarak perjalanan wajib diisi angka lebih besar dari 0 km (maks. 5.000 km).";
+  }
+
+  const batteryKwh = Number(input.batteryKwh);
+  if (!Number.isFinite(batteryKwh) || batteryKwh <= 0) {
+    errors.batteryKwh = "Data kapasitas baterai kendaraan tidak tersedia atau tidak valid di katalog.";
+  }
+
+  const consumptionKwh100km = Number(input.consumptionKwh100km);
+  if (!Number.isFinite(consumptionKwh100km) || consumptionKwh100km <= 0) {
+    errors.consumptionKwh100km =
+      "Data konsumsi energi kendaraan tidak tersedia atau tidak valid di katalog.";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  const EPSILON = 1e-9;
+  const rawEnergyNeededKwh = (tripDistanceKm * consumptionKwh100km) / 100;
+  const rawEstimatedMaxRangeKm = (batteryKwh / consumptionKwh100km) * 100;
+  // ponytail: EPSILON guards IEEE-754 rounding so exact boundary (energy == battery) stays "Cukup"
+  const isSufficient = rawEnergyNeededKwh <= batteryKwh + EPSILON;
+
+  const rawRemainingBatteryKwh = isSufficient ? Math.max(0, batteryKwh - rawEnergyNeededKwh) : 0;
+  const rawRemainingRangeKm = isSufficient
+    ? Math.max(0, rawEstimatedMaxRangeKm - tripDistanceKm)
+    : 0;
+  const rawEnergyDeficitKwh = isSufficient ? 0 : Math.max(0, rawEnergyNeededKwh - batteryKwh);
+  const rawDistanceDeficitKm = isSufficient
+    ? 0
+    : Math.max(0, tripDistanceKm - rawEstimatedMaxRangeKm);
+
+  const batteryUsedPercentage = Number(((rawEnergyNeededKwh / batteryKwh) * 100).toFixed(1));
+  const estimatedRemainingPercentage = isSufficient
+    ? Number(((rawRemainingBatteryKwh / batteryKwh) * 100).toFixed(1))
+    : 0;
+
+  const energyNeededKwh = Number(rawEnergyNeededKwh.toFixed(3));
+  const estimatedMaxRangeKm = Number(rawEstimatedMaxRangeKm.toFixed(1));
+  const estimatedRemainingBatteryKwh = Number(rawRemainingBatteryKwh.toFixed(3));
+  const estimatedRemainingRangeKm = Number(rawRemainingRangeKm.toFixed(1));
+  const energyDeficitKwh = Number(rawEnergyDeficitKwh.toFixed(3));
+  const distanceDeficitKm = Number(rawDistanceDeficitKm.toFixed(1));
+
+  const status = isSufficient ? "CUKUP" : "TIDAK_CUKUP";
+  const statusLabel = isSufficient ? "Cukup" : "Tidak cukup";
+  const evModelName = input.evModelName || evModelId;
+
+  const explanation = isSufficient
+    ? `Dengan asumsi baterai penuh (100% / ${batteryKwh} kWh), kebutuhan energi sebesar ${energyNeededKwh} kWh untuk jarak ${tripDistanceKm} km masih dapat dipenuhi dengan estimasi sisa kapasitas ${estimatedRemainingBatteryKwh} kWh (${estimatedRemainingPercentage}%) dan estimasi sisa jarak tempuh ${estimatedRemainingRangeKm} km.`
+    : `Dengan asumsi baterai penuh (100% / ${batteryKwh} kWh), kebutuhan energi sebesar ${energyNeededKwh} kWh untuk jarak ${tripDistanceKm} km melampaui kapasitas baterai sebesar ${energyDeficitKwh} kWh (kurang estimasi jarak ${distanceDeficitKm} km). Perlu pengisian ulang di tengah perjalanan.`;
+
+  return {
+    ok: true,
+    data: {
+      evModelId,
+      evModelName,
+      evCategory: input.evCategory,
+      tripDistanceKm: Number(tripDistanceKm.toFixed(2)),
+      batteryKwh: Number(batteryKwh.toFixed(2)),
+      consumptionKwh100km: Number(consumptionKwh100km.toFixed(2)),
+      assumptionLabel: "Asumsi awal: kapasitas baterai penuh (100%). Nilai jarak tempuh dan sisa kapasitas bersifat estimasi.",
+      energyNeededKwh,
+      batteryUsedPercentage,
+      estimatedMaxRangeKm,
+      estimatedRemainingBatteryKwh,
+      estimatedRemainingPercentage,
+      estimatedRemainingRangeKm,
+      energyDeficitKwh,
+      distanceDeficitKm,
+      isSufficient,
+      status,
+      statusLabel,
+      explanation,
+    },
+  };
+}
+
+// PBI 17 (KEL2-81): Estimasi Penurunan Kapasitas Baterai EV
+export const BATTERY_ESTIMATION_DISCLAIMER =
+  "Hasil perhitungan ini merupakan estimasi (perkiraan) berdasarkan model parameter degradasi rata-rata. Penurunan kapasitas baterai aktual dapat berbeda tergantung suhu lingkungan, frekuensi DC Fast Charging, kebiasaan kedalaman pengosongan (Depth of Discharge), serta sistem manajemen baterai (BMS) kendaraan.";
+
+export function calculateBatteryDegradation(
+  input: Partial<BatteryDegradationInput> & { evModelName?: string }
+): {
+  ok: boolean;
+  data?: BatteryDegradationResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+
+  const rawCapacity = input.initialCapacityKwh;
+  const initialCapacityKwh = Number(rawCapacity);
+  if (
+    rawCapacity === undefined ||
+    rawCapacity === null ||
+    String(rawCapacity).trim() === "" ||
+    !Number.isFinite(initialCapacityKwh) ||
+    initialCapacityKwh < 1 ||
+    initialCapacityKwh > 500
+  ) {
+    errors.initialCapacityKwh =
+      "Kapasitas awal baterai wajib diisi dengan angka positif antara 1 s.d. 500 kWh.";
+  }
+
+  const rawYears = input.projectionYears;
+  const projectionYears = Number(rawYears);
+  if (
+    rawYears === undefined ||
+    rawYears === null ||
+    String(rawYears).trim() === "" ||
+    !Number.isFinite(projectionYears) ||
+    !Number.isInteger(projectionYears) ||
+    projectionYears < 1 ||
+    projectionYears > 20
+  ) {
+    errors.projectionYears =
+      "Periode proyeksi wajib dipilih berupa angka bulat antara 1 s.d. 20 tahun.";
+  }
+
+  const modelId = String(input.degradationModelId || "lfp_standard").trim();
+  const selectedModel = BATTERY_DEGRADATION_MODELS.find((m) => m.id === modelId);
+  if (!selectedModel) {
+    errors.degradationModelId =
+      "Model degradasi baterai tidak ditemukan. Pilih salah satu model yang tersedia.";
+  }
+
+  let initialRangeKm: number | undefined;
+  if (
+    input.initialRangeKm !== undefined &&
+    input.initialRangeKm !== null &&
+    String(input.initialRangeKm).trim() !== ""
+  ) {
+    const parsedRange = Number(input.initialRangeKm);
+    if (!Number.isFinite(parsedRange) || parsedRange <= 0 || parsedRange > 2000) {
+      errors.initialRangeKm =
+        "Jarak tempuh awal opsional harus berupa angka positif (1 s.d. 2.000 km).";
+    } else {
+      initialRangeKm = Number(parsedRange.toFixed(1));
+    }
+  }
+
+  if (Object.keys(errors).length > 0 || !selectedModel) {
+    return { ok: false, errors };
+  }
+
+  const cleanInitialCap = Number(initialCapacityKwh.toFixed(2));
+  const cleanYears = Math.round(projectionYears);
+  const annualRate = selectedModel.annualDegradationRatePct;
+
+  const yearlyProjections: BatteryYearlyProjectionPoint[] = [];
+
+  for (let yr = 0; yr <= cleanYears; yr++) {
+    const cumDegPct = Number(Math.min(80, yr * annualRate).toFixed(2));
+    const sohPct = Number(Math.max(20, 100 - cumDegPct).toFixed(2));
+    const projCap = Number(((cleanInitialCap * sohPct) / 100).toFixed(2));
+    const lossCap = Number(Math.max(0, cleanInitialCap - projCap).toFixed(2));
+
+    const point: BatteryYearlyProjectionPoint = {
+      year: yr,
+      projectedCapacityKwh: projCap,
+      capacityLossKwh: lossCap,
+      sohPercentage: sohPct,
+      cumulativeDegradationPercentage: cumDegPct,
+    };
+
+    if (initialRangeKm !== undefined) {
+      point.projectedRangeKm = Math.round((initialRangeKm * sohPct) / 100);
+    }
+
+    yearlyProjections.push(point);
+  }
+
+  const finalPoint = yearlyProjections[yearlyProjections.length - 1];
+  const projectedSohPercentage = finalPoint.sohPercentage;
+  const projectedCapacityKwh = finalPoint.projectedCapacityKwh;
+  const capacityLossKwh = finalPoint.capacityLossKwh;
+  const totalDegradationPercentage = finalPoint.cumulativeDegradationPercentage;
+
+  const healthStatus: BatteryDegradationResult["healthStatus"] =
+    projectedSohPercentage >= 85
+      ? "OPTIMAL"
+      : projectedSohPercentage >= selectedModel.warrantyThresholdSohPct
+      ? "MODERATE"
+      : "BELOW_WARRANTY";
+
+  const healthStatusLabel =
+    healthStatus === "OPTIMAL"
+      ? "Kondisi Optimal (SoH ≥ 85%)"
+      : healthStatus === "MODERATE"
+      ? `Penurunan Wajar (Masih di Atas Ambang Garansi ${selectedModel.warrantyThresholdSohPct}%)`
+      : `Di Bawah Ambang Garansi (< ${selectedModel.warrantyThresholdSohPct}% SoH)`;
+
+  const projectedRangeKm =
+    initialRangeKm !== undefined ? finalPoint.projectedRangeKm : undefined;
+  const rangeLossKm =
+    initialRangeKm !== undefined && projectedRangeKm !== undefined
+      ? Math.max(0, Math.round(initialRangeKm - projectedRangeKm))
+      : undefined;
+
+  return {
+    ok: true,
+    data: {
+      evModelId: input.evModelId,
+      evModelName: input.evModelName,
+      initialCapacityKwh: cleanInitialCap,
+      projectedCapacityKwh,
+      capacityLossKwh,
+      initialSohPercentage: 100,
+      projectedSohPercentage,
+      totalDegradationPercentage,
+      annualDegradationRatePct: annualRate,
+      projectionYears: cleanYears,
+      degradationModelId: selectedModel.id,
+      degradationModelName: selectedModel.name,
+      chemistry: selectedModel.chemistry,
+      warrantyThresholdSohPct: selectedModel.warrantyThresholdSohPct,
+      healthStatus,
+      healthStatusLabel,
+      initialRangeKm,
+      projectedRangeKm,
+      rangeLossKm,
+      yearlyProjections,
+      isEstimate: true,
+      estimationDisclaimer: BATTERY_ESTIMATION_DISCLAIMER,
+    },
+  };
+}
+
+// PBI 18 (KEL2-80): Estimasi Biaya Penggantian Baterai EV
+export const BATTERY_REPLACEMENT_ESTIMATION_DISCLAIMER =
+  "Hasil perhitungan ini merupakan estimasi (perkiraan) biaya penggantian baterai EV berdasarkan parameter harga pasar rata-rata per kWh. Biaya penggantian aktual di bengkel resmi dapat bervariasi tergantung kebijakan garansi pabrikan, ketersediaan suku cadang, fluktuasi nilai tukar komponen sel baterai, serta kompleksitas sistem pendingin baterai kendaraan.";
+
+export function calculateBatteryReplacementCost(
+  input: Partial<BatteryReplacementCostInput> & { evModelName?: string }
+): {
+  ok: boolean;
+  data?: BatteryReplacementCostResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+
+  // KEL2-164 & KEL2-168: Validasi kapasitas baterai (1 s.d. 500 kWh)
+  const rawCapacity = input.batteryCapacityKwh;
+  const normalizedCapStr =
+    rawCapacity !== undefined && rawCapacity !== null
+      ? String(rawCapacity).trim().replace(",", ".")
+      : "";
+  const batteryCapacityKwh = Number(normalizedCapStr);
+  if (
+    rawCapacity === undefined ||
+    rawCapacity === null ||
+    normalizedCapStr === "" ||
+    !/^\d+(\.\d+)?$/.test(normalizedCapStr) ||
+    !Number.isFinite(batteryCapacityKwh) ||
+    batteryCapacityKwh < 1 ||
+    batteryCapacityKwh > 500
+  ) {
+    errors.batteryCapacityKwh =
+      "Kapasitas baterai wajib diisi dengan angka positif antara 1 s.d. 500 kWh.";
+  }
+
+  // KEL2-165: Parameter harga penggantian baterai
+  const presetId = String(input.pricePresetId || "lfp_car_standard").trim();
+  const selectedPreset = BATTERY_REPLACEMENT_PRICE_PRESETS.find(
+    (p) => p.id === presetId
+  );
+  if (!selectedPreset) {
+    errors.pricePresetId =
+      "Parameter harga penggantian baterai tidak ditemukan. Pilih salah satu kategori harga yang tersedia.";
+  }
+
+  // Harga per kWh dapat menggunakan preset atau customPricePerKwhIdr jika diisi
+  let pricePerKwhIdr = selectedPreset ? selectedPreset.pricePerKwhIdr : 2200000;
+  if (
+    input.customPricePerKwhIdr !== undefined &&
+    input.customPricePerKwhIdr !== null
+  ) {
+    const rawPriceStr = String(input.customPricePerKwhIdr).trim();
+    if (rawPriceStr === "") {
+      errors.customPricePerKwhIdr =
+        "Parameter harga penggantian baterai per kWh wajib diisi.";
+    } else {
+      const customPrice = Number(rawPriceStr);
+      if (
+        !/^\d+$/.test(rawPriceStr) ||
+        !Number.isFinite(customPrice) ||
+        customPrice < 100000 ||
+        customPrice > 20000000
+      ) {
+        errors.customPricePerKwhIdr =
+          "Harga penggantian baterai per kWh wajib berupa angka antara Rp 100.000 s.d. Rp 20.000.000/kWh.";
+      } else {
+        pricePerKwhIdr = Math.round(customPrice);
+      }
+    }
+  }
+
+  // Biaya instalasi / jasa pasang BMS
+  let installationFeeIdr = selectedPreset
+    ? selectedPreset.installationFeeIdr
+    : 3500000;
+  if (
+    input.customInstallationFeeIdr !== undefined &&
+    input.customInstallationFeeIdr !== null
+  ) {
+    const rawFeeStr = String(input.customInstallationFeeIdr).trim();
+    if (rawFeeStr === "") {
+      errors.customInstallationFeeIdr =
+        "Biaya jasa instalasi & kalibrasi BMS wajib diisi (minimal Rp 0).";
+    } else {
+      const customFee = Number(rawFeeStr);
+      if (
+        !/^\d+$/.test(rawFeeStr) ||
+        !Number.isFinite(customFee) ||
+        customFee < 0 ||
+        customFee > 50000000
+      ) {
+        errors.customInstallationFeeIdr =
+          "Biaya jasa instalasi & kalibrasi BMS harus berupa angka antara Rp 0 s.d. Rp 50.000.000.";
+      } else {
+        installationFeeIdr = Math.round(customFee);
+      }
+    }
+  }
+
+  // Horizon periode perencanaan biaya jangka panjang (tahun)
+  let horizonYears = selectedPreset ? selectedPreset.warrantyYears : 8;
+  if (input.horizonYears !== undefined && input.horizonYears !== null) {
+    const rawHorizonStr = String(input.horizonYears).trim();
+    if (rawHorizonStr === "") {
+      errors.horizonYears =
+        "Periode perencanaan (horizon waktu) wajib diisi berupa angka bulat 1 s.d. 20 tahun.";
+    } else {
+      const parsedHorizon = Number(rawHorizonStr);
+      if (
+        !/^\d+$/.test(rawHorizonStr) ||
+        !Number.isFinite(parsedHorizon) ||
+        !Number.isInteger(parsedHorizon) ||
+        parsedHorizon < 1 ||
+        parsedHorizon > 20
+      ) {
+        errors.horizonYears =
+          "Periode perencanaan (horizon waktu) wajib berupa angka bulat antara 1 s.d. 20 tahun.";
+      } else {
+        horizonYears = Math.round(parsedHorizon);
+      }
+    }
+  }
+
+  if (Object.keys(errors).length > 0 || !selectedPreset) {
+    return { ok: false, errors };
+  }
+
+  // KEL2-166: Perhitungan Estimasi Biaya Penggantian Baterai
+  const cleanCapacityKwh = Number(batteryCapacityKwh.toFixed(2));
+  const packCostIdr = Math.round(cleanCapacityKwh * pricePerKwhIdr);
+  const totalEstimatedCostIdr = packCostIdr + installationFeeIdr;
+  const annualReserveCostIdr = Math.round(totalEstimatedCostIdr / horizonYears);
+  const monthlyReserveCostIdr = Math.round(
+    totalEstimatedCostIdr / (horizonYears * 12)
+  );
+
+  return {
+    ok: true,
+    data: {
+      evModelId: input.evModelId,
+      evModelName: input.evModelName,
+      batteryCapacityKwh: cleanCapacityKwh,
+      pricePresetId: selectedPreset.id,
+      pricePresetName: selectedPreset.name,
+      chemistry: selectedPreset.chemistry,
+      pricePerKwhIdr,
+      packCostIdr,
+      installationFeeIdr,
+      totalEstimatedCostIdr,
+      horizonYears,
+      annualReserveCostIdr,
+      monthlyReserveCostIdr,
+      // KEL2-167: Satuan dan Periode Harga Jelas
+      currencyUnit: "IDR (Rupiah)",
+      priceUnitLabel: selectedPreset.unitLabel,
+      referencePeriod: selectedPreset.referencePeriod,
+      horizonPeriodLabel: `Horizon Perencanaan ${horizonYears} Tahun (${horizonYears * 12} Bulan)`,
+      warrantyYears: selectedPreset.warrantyYears,
+      estimatedLifespanYears: selectedPreset.estimatedLifespanYears,
+      // KEL2-168: Hasil Ditandai Sebagai Estimasi
+      isEstimate: true,
+      estimationBadgeLabel: "Estimasi Biaya Jangka Panjang",
+      estimationDisclaimer: BATTERY_REPLACEMENT_ESTIMATION_DISCLAIMER,
+    },
+  };
+}
+
+
 

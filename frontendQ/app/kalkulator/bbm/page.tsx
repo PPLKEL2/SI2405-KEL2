@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface IcePreset {
   id: string;
@@ -84,12 +85,20 @@ export default function FuelCostCalculatorPage() {
         body: JSON.stringify(payload),
       });
       setResult(res.data);
+      saveSimulationSnapshot({
+        module: "fuel_cost",
+        scenarioName: `Biaya BBM ${res.data.vehiclePresetName || payload.vehiclePresetName} (${res.data.dailyDistanceKm} km/hari)`,
+        vehicleSummary: {
+          iceName: res.data.vehiclePresetName || payload.vehiclePresetName,
+          category: res.data.vehicleCategory || payload.vehicleCategory,
+        },
+        inputs: payload,
+        result: res.data,
+      });
     } catch (err) {
       if (err instanceof ApiHttpError) {
         setErrorMsg(err.message);
         setFieldErrors(err.errors || {});
-      } else {
-        setErrorMsg("Gagal menghitung biaya BBM.");
       }
     } finally {
       setLoading(false);
@@ -146,14 +155,23 @@ export default function FuelCostCalculatorPage() {
     runCalculation();
   };
 
-  // Estimasi perawatan dasar untuk melengkapi F06
+  // Estimasi perawatan dasar & perhitungan real-time BBM (fallback saat offline)
   const currentPreset = icePresets.find((p) => p.id === selectedPresetId) || icePresets[0];
-  const dailyKmNum = Number(distanceInputKm) || 60;
+  const dailyKmNum = Number(distanceInputKm) > 0 ? Number(distanceInputKm) : 60;
+  const kmlNum = Number(kmPerLiter) > 0 ? Number(kmPerLiter) : 45;
+  const priceNum = Number(fuelPricePerLiter) > 0 ? Number(fuelPricePerLiter) : 10000;
   const usageScale = Math.max(0.4, (dailyKmNum * 365) / 14600);
 
-  const monthlyBbmCost = result?.monthlyCostIdr || 400000;
-  const monthlyLiters = result?.monthlyLiters || 40.0;
-  const annualBbmCost = result?.annualCostIdr || 4800000;
+  const localDailyLiters = dailyKmNum / kmlNum;
+  const localMonthlyLiters = (dailyKmNum * 30) / kmlNum;
+  const localDailyBbmCost = Math.round(localDailyLiters * priceNum);
+  const localMonthlyBbmCost = Math.round(localMonthlyLiters * priceNum);
+  const localAnnualBbmCost = Math.round(((dailyKmNum * 365) / kmlNum) * priceNum);
+
+  const dailyBbmCost = result?.dailyCostIdr ?? localDailyBbmCost;
+  const monthlyBbmCost = result?.monthlyCostIdr ?? localMonthlyBbmCost;
+  const monthlyLiters = result?.monthlyLiters ?? localMonthlyLiters;
+  const annualBbmCost = result?.annualCostIdr ?? localAnnualBbmCost;
 
   const estOilAnnual = Math.round((currentPreset?.annualOilAndFilterIdr || 360000) * usageScale);
   const estServiceAnnual = Math.round((currentPreset?.annualPeriodicServiceIdr || 480000) * usageScale);
@@ -359,7 +377,7 @@ export default function FuelCostCalculatorPage() {
                   {formatNumberId(monthlyLiters, 1)} liter
                 </span>
                 <div className="mt-3 hidden border-t border-slate-100 pt-2 text-[10px] text-slate-400 sm:block">
-                  Harian: <span data-testid="fuel-daily-cost">{formatRupiah(result?.dailyCostIdr || 0)}</span> · Tahunan: <span data-testid="fuel-annual-cost">{formatRupiah(annualBbmCost)}</span>
+                  Harian: <span data-testid="fuel-daily-cost">{formatRupiah(dailyBbmCost)}</span> · Tahunan: <span data-testid="fuel-annual-cost">{formatRupiah(annualBbmCost)}</span>
                 </div>
               </div>
 

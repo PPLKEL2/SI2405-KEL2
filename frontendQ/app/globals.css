@@ -44,3 +44,18 @@ h1, h2, h3, h4, .font-heading {
 .text-ok { color: var(--color-ok); }
 .border-line { border-color: var(--color-line); }
 
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background-color: #ffffff !important;
+  }
+  .pdf-print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+}
+

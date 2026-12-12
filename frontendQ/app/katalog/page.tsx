@@ -293,62 +293,6 @@ export default function EvCatalogFilterPage() {
               </select>
             </div>
           </div>
-
-          {/* Baris Simulasi Insentif & Pajak EV */}
-          <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#EEF5FF] text-xs font-bold text-[#2563EB]">
-                  %
-                </span>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900">
-                    Simulasi Insentif &amp; Subsidi EV Pemerintah
-                  </h4>
-                  <p className="text-[11px] text-slate-500">
-                    Pilih kebijakan fiskal resmi yang dikelola Superadmin untuk melihat potongan harga OTR dan pembebasan pajak.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="catalog-incentive-select" className="mb-1 block text-xs font-bold text-slate-800">
-                  Pilih Kebijakan Insentif / Subsidi
-                </label>
-                <select
-                  id="catalog-incentive-select"
-                  data-testid="catalog-incentive-select"
-                  value={selectedIncentiveId}
-                  onChange={(e) => setSelectedIncentiveId(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#2563EB] focus:outline-none"
-                >
-                  <option value="NONE">Tanpa Insentif (Harga OTR Normal)</option>
-                  {incentives.map((inc) => (
-                    <option key={inc.id} value={inc.id}>
-                      {inc.name} ({inc.vehicleType}) — {inc.valueType === "FIXED_AMOUNT" ? formatRupiah(inc.value) : `${inc.value}%`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center">
-                {selectedIncentiveObj ? (
-                  <div className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-2.5 text-[11px] text-slate-700">
-                    <span className="font-bold text-slate-900">{selectedIncentiveObj.name}: </span>
-                    <span className="text-slate-600">
-                      {selectedIncentiveObj.calculationBasis || selectedIncentiveObj.description || "Kebijakan insentif aktif"}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-2.5 text-[11px] italic text-slate-500">
-                    Harga ditampilkan normal sesuai OTR tanpa subsidi pemerintah.
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* SECTION: Detail EV & Komparasi Berdampingan (Figma F08) */}

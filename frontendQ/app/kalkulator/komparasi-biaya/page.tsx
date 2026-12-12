@@ -3,6 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
+
+const FALLBACK_BBM_TARIFFS = [
+  { code: "BBM_PERTALITE_RON90", name: "Pertalite (RON 90)", category: "BBM", pricePerUnit: 10000 },
+  { code: "BBM_PERTAMAX_RON92", name: "Pertamax (RON 92)", category: "BBM", pricePerUnit: 12950 },
+  { code: "BBM_PERTAMAX_TURBO_RON98", name: "Pertamax Turbo (RON 98)", category: "BBM", pricePerUnit: 14400 },
+  { code: "BBM_BIOSOLAR_CN48", name: "Bio Solar Subsidi (CN 48)", category: "BBM", pricePerUnit: 6800 },
+];
 
 const FALLBACK_BBM_TARIFFS = [
   { code: "BBM_PERTALITE_RON90", name: "Pertalite (RON 90)", category: "BBM", pricePerUnit: 10000 },
@@ -30,13 +38,10 @@ export default function ComparisonCalculatorPage() {
   const [result, setResult] = useState<any | null>(null);
 
   useEffect(() => {
-    apiFetch<{ data: { energyTariffs: any[]; evIncentives: any[] } }>("/reference/bootstrap")
+    apiFetch<{ data: { energyTariffs: any[] } }>("/reference/bootstrap")
       .then((res) => {
         const allTariffs = res.data.energyTariffs || [];
         const bbmList = allTariffs.filter((t: any) => t.category === "BBM");
-        const plnList = allTariffs.filter((t: any) => t.category === "PLN_HOME");
-        const spkluList = allTariffs.filter((t: any) => t.category === "SPKLU");
-
         if (bbmList.length > 0) {
           setFuelTariffs(bbmList);
           const pertalite =
@@ -45,18 +50,11 @@ export default function ComparisonCalculatorPage() {
           setFuelPricePerLiter(String(pertalite.pricePerUnit));
         }
         const pln =
-          plnList.find((t: any) => t.code === "PLN_R1_1300_2200VA") ||
-          plnList[0];
-        const spklu = spkluList[0];
-        if (pln) {
-          setHomeTariffPerKwh(String(pln.pricePerUnit));
-        }
-        if (spklu) {
-          setSpkluTariffPerKwh(String(spklu.pricePerUnit));
-        }
-
-        const incentives = res.data.evIncentives || [];
-        setIncentivePolicies(incentives);
+          allTariffs.find((t: any) => t.code === "PLN_R1_1300_2200VA") ||
+          allTariffs.find((t: any) => t.category === "PLN_HOME");
+        const spklu = allTariffs.find((t: any) => t.category === "SPKLU");
+        if (pln) setHomeTariffPerKwh(String(pln.pricePerUnit));
+        if (spklu) setSpkluTariffPerKwh(String(spklu.pricePerUnit));
       })
       .catch(() => {});
   }, []);
@@ -177,6 +175,12 @@ export default function ComparisonCalculatorPage() {
         body: JSON.stringify(payload),
       });
       setResult(res.data);
+      saveSimulationSnapshot({
+        module: "comparison",
+        scenarioName: `Komparasi Biaya BBM vs Listrik (${payload.dailyDistanceKm} km/hari)`,
+        inputs: payload,
+        result: res.data,
+      });
     } catch (err) {
       // ponytail: only surface backend validation errors; offline backend falls back to real-time local calc
       if (err instanceof ApiHttpError) {
@@ -246,15 +250,7 @@ export default function ComparisonCalculatorPage() {
   const bbmBarHeightPx = Math.max(24, Math.round((bbmMonthly / maxBarCost) * 128));
   const evBarHeightPx = Math.max(24, Math.round((evMonthly / maxBarCost) * 128));
 
-  const activeIncentiveObj = incentivePolicies.find((i) => i.id === selectedIncentiveId);
-  const incentiveDiscountIdr = activeIncentiveObj
-    ? activeIncentiveObj.valueType === "FIXED_AMOUNT"
-      ? Number(activeIncentiveObj.value)
-      : Math.round(25000000 * (Number(activeIncentiveObj.value) / 100))
-    : 0;
-
-  const netVehiclePriceGap = Math.max(1000000, 13700000 - incentiveDiscountIdr);
-  const paybackMonths = diffMonthly > 0 ? Math.round(netVehiclePriceGap / diffMonthly) : 36;
+  const paybackMonths = diffMonthly > 0 ? Math.round(13700000 / diffMonthly) : 36;
   const paybackYears = Math.floor(paybackMonths / 12);
   const paybackRemMonths = paybackMonths % 12;
 
@@ -499,39 +495,6 @@ export default function ComparisonCalculatorPage() {
                     {formatRupiah(Number(spkluTariffPerKwh))}/kWh
                   </span>
                 </div>
-              </div>
-
-              {/* Dropdown Kebijakan Insentif & Pajak EV */}
-              <div className="mt-4 border-t border-slate-100 pt-3">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label htmlFor="comp-incentive-select" className="text-xs font-bold text-slate-800">
-                    Kebijakan Insentif &amp; Subsidi EV
-                  </label>
-                </div>
-                <select
-                  id="comp-incentive-select"
-                  data-testid="comp-incentive-select"
-                  value={selectedIncentiveId}
-                  onChange={(e) => setSelectedIncentiveId(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
-                >
-                  <option value="">Tanpa Insentif Tambahan</option>
-                  {incentivePolicies.map((inc) => (
-                    <option key={inc.id} value={inc.id}>
-                      {inc.name} ({inc.valueType === "FIXED_AMOUNT" ? formatRupiah(Number(inc.value)) : `${inc.value}%`})
-                    </option>
-                  ))}
-                </select>
-                {activeIncentiveObj && (
-                  <div className="mt-2 rounded-xl border border-slate-200 bg-[#F8FAFC] p-2.5 text-[11px] text-slate-700">
-                    <div className="font-semibold text-slate-900">
-                      Potongan: {activeIncentiveObj.valueType === "FIXED_AMOUNT" ? formatRupiah(Number(activeIncentiveObj.value)) : `${activeIncentiveObj.value}%`}
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      {activeIncentiveObj.calculationBasis || activeIncentiveObj.description || "Kebijakan resmi subsidi / pajak KBLBB"}
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
 

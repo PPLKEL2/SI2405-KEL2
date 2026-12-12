@@ -111,10 +111,63 @@ export default function MitraHargaLayananPage() {
     setErrorMsg(null);
   }
 
+  async function handleDelete(tariff: ServiceTariffItem) {
+    const confirmed = window.confirm(
+      `Hapus tarif ${tariff.serviceType} untuk ${getFacilityName(
+        tariff.facilityId
+      )}?`
+    );
+    if (!confirmed) return;
+
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await apiFetch(`/service-tariffs/${tariff.id}`, {
+        method: "DELETE",
+      });
+      setSuccessMsg(res?.message || "Tarif layanan fasilitas berhasil dihapus.");
+      if (editingId === tariff.id) {
+        resetForm();
+      }
+      await loadAll();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Gagal menghapus tarif layanan fasilitas.");
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    const rawPrice = String(priceIdr ?? "").trim();
+    if (!rawPrice) {
+      setErrorMsg("Harga layanan wajib diisi.");
+      return;
+    }
+    const parsedPrice = Number(rawPrice);
+    if (!Number.isFinite(parsedPrice)) {
+      setErrorMsg(
+        "Harga layanan tidak valid: harus berupa angka (tidak boleh berisi huruf/karakter)."
+      );
+      return;
+    }
+    if (parsedPrice <= 0 || parsedPrice > 10000000) {
+      setErrorMsg("Nilai tarif layanan harus berupa angka positif (> Rp 0).");
+      return;
+    }
+
+    if (!validFrom.trim()) {
+      setErrorMsg("Tanggal mulai berlaku wajib diisi.");
+      return;
+    }
+    if (validUntil.trim() && validUntil.trim() < validFrom.trim()) {
+      setErrorMsg(
+        "Tanggal berakhir tidak boleh lebih awal dari tanggal mulai berlaku."
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -122,7 +175,7 @@ export default function MitraHargaLayananPage() {
         facilityId: Number(facilityId),
         serviceType,
         unit: serviceType === "CHARGING" ? "kWh" : "transaksi",
-        priceIdr: Number(priceIdr),
+        priceIdr: parsedPrice,
         validFrom,
         validUntil: validUntil.trim() ? validUntil.trim() : null,
       };
@@ -217,7 +270,7 @@ export default function MitraHargaLayananPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Pilih Lokasi Fasilitas (SPKLU / SPBKLU) *
@@ -259,7 +312,8 @@ export default function MitraHargaLayananPage() {
                   Harga Layanan (Rp) *
                 </label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   data-testid="service-tariff-price"
                   value={priceIdr}
                   onChange={(e) => setPriceIdr(e.target.value)}
@@ -479,6 +533,14 @@ export default function MitraHargaLayananPage() {
                         className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                       >
                         Ubah
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`delete-service-tariff-${t.id}`}
+                        onClick={() => handleDelete(t)}
+                        className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                      >
+                        Hapus
                       </button>
                     </td>
                   </tr>
