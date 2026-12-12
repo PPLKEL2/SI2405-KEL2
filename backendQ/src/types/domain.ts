@@ -449,4 +449,187 @@ export interface HomeChargingResult {
   estimatedChargingCostIdr: number;
 }
 
+// PBI 20 (KEL2-174..178): Kecukupan Kapasitas Baterai & Estimasi Jarak Tempuh EV
+export type BatteryFeasibilityStatus = "CUKUP" | "TIDAK_CUKUP";
+
+export interface BatteryFeasibilityInput {
+  evModelId: string;
+  tripDistanceKm: number;
+  evModelName?: string;
+  evCategory?: VehicleCategory;
+  batteryKwh: number;
+  consumptionKwh100km: number;
+}
+
+export interface BatteryFeasibilityResult {
+  evModelId: string;
+  evModelName: string;
+  evCategory?: VehicleCategory;
+  tripDistanceKm: number;
+  batteryKwh: number;
+  consumptionKwh100km: number;
+  assumptionLabel: string;
+  energyNeededKwh: number;
+  batteryUsedPercentage: number;
+  estimatedMaxRangeKm: number;
+  estimatedRemainingBatteryKwh: number;
+  estimatedRemainingPercentage: number;
+  estimatedRemainingRangeKm: number;
+  energyDeficitKwh: number;
+  distanceDeficitKm: number;
+  isSufficient: boolean;
+  status: BatteryFeasibilityStatus;
+  statusLabel: "Cukup" | "Tidak cukup";
+  explanation: string;
+}
+
+// PBI 17 (KEL2-81): Estimasi Penurunan Kapasitas Baterai EV
+export interface BatteryDegradationModelPreset {
+  id: string;
+  name: string;
+  chemistry: string;
+  annualDegradationRatePct: number;
+  warrantyThresholdSohPct: number;
+  description: string;
+  usageProfile: string;
+}
+
+export interface BatteryDegradationInput {
+  evModelId?: string;
+  initialCapacityKwh: number;
+  degradationModelId: string;
+  projectionYears: number;
+  initialRangeKm?: number;
+}
+
+export interface BatteryYearlyProjectionPoint {
+  year: number;
+  projectedCapacityKwh: number;
+  capacityLossKwh: number;
+  sohPercentage: number;
+  cumulativeDegradationPercentage: number;
+  projectedRangeKm?: number;
+}
+
+export interface BatteryDegradationResult {
+  evModelId?: string;
+  evModelName?: string;
+  initialCapacityKwh: number;
+  projectedCapacityKwh: number;
+  capacityLossKwh: number;
+  initialSohPercentage: number;
+  projectedSohPercentage: number;
+  totalDegradationPercentage: number;
+  annualDegradationRatePct: number;
+  projectionYears: number;
+  degradationModelId: string;
+  degradationModelName: string;
+  chemistry: string;
+  warrantyThresholdSohPct: number;
+  healthStatus: "OPTIMAL" | "MODERATE" | "BELOW_WARRANTY";
+  healthStatusLabel: string;
+  initialRangeKm?: number;
+  projectedRangeKm?: number;
+  rangeLossKm?: number;
+  yearlyProjections: BatteryYearlyProjectionPoint[];
+  isEstimate: true;
+  estimationDisclaimer: string;
+}
+
+// PBI 18 (KEL2-80): Estimasi Biaya Penggantian Baterai EV
+export interface BatteryReplacementPricePreset {
+  id: string;
+  name: string;
+  chemistry: string;
+  vehicleCategory: ApplicableVehicleType;
+  pricePerKwhIdr: number;
+  installationFeeIdr: number;
+  unitLabel: string; // e.g., "Rp/kWh"
+  referencePeriod: string; // e.g., "Acuan Harga Pasar Semester I 2026"
+  warrantyYears: number;
+  estimatedLifespanYears: number;
+  description: string;
+}
+
+export interface BatteryReplacementCostInput {
+  evModelId?: string;
+  batteryCapacityKwh: number;
+  pricePresetId?: string;
+  customPricePerKwhIdr?: number;
+  customInstallationFeeIdr?: number;
+  horizonYears?: number;
+}
+
+export interface BatteryReplacementCostResult {
+  evModelId?: string;
+  evModelName?: string;
+  batteryCapacityKwh: number;
+  pricePresetId: string;
+  pricePresetName: string;
+  chemistry: string;
+  pricePerKwhIdr: number;
+  packCostIdr: number;
+  installationFeeIdr: number;
+  totalEstimatedCostIdr: number;
+  horizonYears: number;
+  annualReserveCostIdr: number;
+  monthlyReserveCostIdr: number;
+  currencyUnit: string; // "IDR (Rupiah)"
+  priceUnitLabel: string; // "Rp/kWh"
+  referencePeriod: string; // "Acuan Harga Pasar Semester I 2026"
+  horizonPeriodLabel: string; // e.g., "Horizon Perencanaan 8 Tahun"
+  warrantyYears: number;
+  estimatedLifespanYears: number;
+  isEstimate: true;
+  estimationBadgeLabel: string;
+  estimationDisclaimer: string;
+}
+
+// Manajemen Rencana & Target Pembelian EV (/rencana-ev)
+export type EvPurchasePlanStatus = "Menabung" | "Siap Test Drive" | "Siap Beli";
+export type EvPurchaseScheme = "DP" | "CASH";
+
+export interface EvPurchasePlan {
+  id: string;
+  userId: string;
+  evModelId: string;
+  evBrand: string;
+  evModelName: string;
+  evOtrPriceIdr: number;
+  planTitle: string;
+  purchaseScheme: EvPurchaseScheme;
+  dpPercent?: number;
+  targetAmountIdr: number;
+  durationMonths: number;
+  savedFundIdr: number;
+  targetPurchaseMonth: string; // Format YYYY-MM
+  status: EvPurchasePlanStatus;
+  notes: string;
+  isCompleted: boolean;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EvPurchasePlanWithProgress extends EvPurchasePlan {
+  remainingBudgetIdr: number;
+  fundingProgressPercent: number;
+  recommendedMonthlySavingIdr: number;
+}
+
+export interface EvPurchasePlanInput {
+  evModelId: string;
+  planTitle: string;
+  purchaseScheme?: EvPurchaseScheme;
+  dpPercent?: number | string;
+  targetAmountIdr?: number | string;
+  durationMonths?: number | string;
+  savedFundIdr: number | string;
+  targetPurchaseMonth?: string;
+  status?: EvPurchasePlanStatus;
+  notes?: string;
+}
+
+
+
 

@@ -18,9 +18,11 @@ export function Navbar() {
     { label: "Energi EV", href: "/kalkulator/energi-ev" },
     { label: "Charging Rumah", href: "/kalkulator/charging-rumah" },
     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
+    { label: "Emisi", href: "/kalkulator/emisi" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
     { label: "Konsultasi", href: "/konsultasi" },
+    { label: "Rencana EV", href: "/rencana-ev" },
   ];
 
   const roleNavLinks =
