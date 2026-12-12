@@ -22,10 +22,6 @@ export default function ComparisonCalculatorPage() {
   const [homeTariffPerKwh, setHomeTariffPerKwh] = useState("1444.7");
   const [spkluTariffPerKwh, setSpkluTariffPerKwh] = useState("2466");
   const [homeChargingPercentage, setHomeChargingPercentage] = useState("85");
-  const [plnHomeTariffs, setPlnHomeTariffs] = useState<any[]>([]);
-  const [spkluTariffs, setSpkluTariffs] = useState<any[]>([]);
-  const [selectedPlnCode, setSelectedPlnCode] = useState<string>("PLN_R1_1300_2200VA");
-  const [selectedSpkluCode, setSelectedSpkluCode] = useState<string>("");
   const [incentivePolicies, setIncentivePolicies] = useState<any[]>([]);
   const [selectedIncentiveId, setSelectedIncentiveId] = useState<string>("");
 
@@ -40,8 +36,6 @@ export default function ComparisonCalculatorPage() {
         const bbmList = allTariffs.filter((t: any) => t.category === "BBM");
         const plnList = allTariffs.filter((t: any) => t.category === "PLN_HOME");
         const spkluList = allTariffs.filter((t: any) => t.category === "SPKLU");
-        setPlnHomeTariffs(plnList);
-        setSpkluTariffs(spkluList);
 
         if (bbmList.length > 0) {
           setFuelTariffs(bbmList);
@@ -55,11 +49,9 @@ export default function ComparisonCalculatorPage() {
           plnList[0];
         const spklu = spkluList[0];
         if (pln) {
-          setSelectedPlnCode(pln.code);
           setHomeTariffPerKwh(String(pln.pricePerUnit));
         }
         if (spklu) {
-          setSelectedSpkluCode(spklu.code);
           setSpkluTariffPerKwh(String(spklu.pricePerUnit));
         }
 
@@ -509,81 +501,12 @@ export default function ComparisonCalculatorPage() {
                 </div>
               </div>
 
-              {/* Dropdown Golongan Listrik PLN Rumah (Superadmin PBI 69) */}
-              <div className="mt-3">
-                <div className="mb-1 flex items-center justify-between">
-                  <label htmlFor="comp-pln-tariff" className="text-xs font-bold text-slate-800">
-                    Golongan Listrik PLN Rumah
-                  </label>
-                  <span className="inline-flex items-center gap-1 rounded bg-[#EEF5FF] px-1.5 py-0.5 text-[9px] font-semibold text-[#2563EB]">
-                    Tarif Superadmin
-                  </span>
-                </div>
-                <select
-                  id="comp-pln-tariff"
-                  data-testid="comp-pln-tariff"
-                  value={selectedPlnCode}
-                  onChange={(e) => {
-                    const code = e.target.value;
-                    setSelectedPlnCode(code);
-                    const t = plnHomeTariffs.find((item) => item.code === code);
-                    if (t) {
-                      setHomeTariffPerKwh(String(t.pricePerUnit));
-                      runCalc({ homeTariffPerKwh: Number(t.pricePerUnit) });
-                    }
-                  }}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
-                >
-                  {plnHomeTariffs.map((t) => (
-                    <option key={t.id || t.code} value={t.code}>
-                      {t.name} ({formatRupiah(Number(t.pricePerUnit))}/kWh)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Dropdown Tarif SPKLU (Superadmin PBI 69) */}
-              <div className="mt-3">
-                <div className="mb-1 flex items-center justify-between">
-                  <label htmlFor="comp-spklu-tariff" className="text-xs font-bold text-slate-800">
-                    Pilihan Tarif SPKLU
-                  </label>
-                  <span className="inline-flex items-center gap-1 rounded bg-[#EEF5FF] px-1.5 py-0.5 text-[9px] font-semibold text-[#2563EB]">
-                    Tarif Superadmin
-                  </span>
-                </div>
-                <select
-                  id="comp-spklu-tariff"
-                  data-testid="comp-spklu-tariff"
-                  value={selectedSpkluCode}
-                  onChange={(e) => {
-                    const code = e.target.value;
-                    setSelectedSpkluCode(code);
-                    const t = spkluTariffs.find((item) => item.code === code);
-                    if (t) {
-                      setSpkluTariffPerKwh(String(t.pricePerUnit));
-                      runCalc({ spkluTariffPerKwh: Number(t.pricePerUnit) });
-                    }
-                  }}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
-                >
-                  {spkluTariffs.map((t) => (
-                    <option key={t.id || t.code} value={t.code}>
-                      {t.name} ({formatRupiah(Number(t.pricePerUnit))}/kWh)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Dropdown Kebijakan Insentif & Pajak EV (Superadmin PBI 68) */}
+              {/* Dropdown Kebijakan Insentif & Pajak EV */}
               <div className="mt-4 border-t border-slate-100 pt-3">
                 <div className="mb-1.5 flex items-center justify-between">
                   <label htmlFor="comp-incentive-select" className="text-xs font-bold text-slate-800">
                     Kebijakan Insentif &amp; Subsidi EV
                   </label>
-                  <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700">
-                    PBI 68 Superadmin
-                  </span>
                 </div>
                 <select
                   id="comp-incentive-select"
@@ -600,11 +523,11 @@ export default function ComparisonCalculatorPage() {
                   ))}
                 </select>
                 {activeIncentiveObj && (
-                  <div className="mt-2 rounded-xl bg-amber-50/70 p-2.5 text-[11px] text-amber-900">
-                    <div className="font-semibold text-amber-800">
+                  <div className="mt-2 rounded-xl border border-slate-200 bg-[#F8FAFC] p-2.5 text-[11px] text-slate-700">
+                    <div className="font-semibold text-slate-900">
                       Potongan: {activeIncentiveObj.valueType === "FIXED_AMOUNT" ? formatRupiah(Number(activeIncentiveObj.value)) : `${activeIncentiveObj.value}%`}
                     </div>
-                    <div className="text-[10px] text-amber-700">
+                    <div className="text-[10px] text-slate-500">
                       {activeIncentiveObj.calculationBasis || activeIncentiveObj.description || "Kebijakan resmi subsidi / pajak KBLBB"}
                     </div>
                   </div>

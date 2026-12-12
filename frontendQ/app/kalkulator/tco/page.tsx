@@ -1223,54 +1223,6 @@ export default function TcoComparisonPage() {
                 )}
               </div>
 
-              {/* Tarif Listrik PLN & SPKLU (PBI 69) */}
-              <div className="mt-2.5 grid grid-cols-1 gap-2">
-                <div>
-                  <label className="mb-1 block text-[10px] font-semibold text-slate-500">
-                    Tarif PLN Rumah (Superadmin)
-                  </label>
-                  <select
-                    data-testid="tco-pln-select"
-                    value={selectedPlnCode}
-                    onChange={(e) => {
-                      const code = e.target.value;
-                      setSelectedPlnCode(code);
-                      const found = plnTariffs.find((t) => t.code === code);
-                      if (found) setHomeTariffPerKwh(String(found.pricePerUnit));
-                    }}
-                    className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-800 focus:border-[#2563EB] focus:outline-none"
-                  >
-                    {plnTariffs.map((t) => (
-                      <option key={t.id || t.code} value={t.code}>
-                        {t.name} ({formatRupiah(t.pricePerUnit)}/kWh)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-[10px] font-semibold text-slate-500">
-                    Tarif SPKLU Publik (Superadmin)
-                  </label>
-                  <select
-                    data-testid="tco-spklu-select"
-                    value={selectedSpkluCode}
-                    onChange={(e) => {
-                      const code = e.target.value;
-                      setSelectedSpkluCode(code);
-                      const found = spkluTariffs.find((t) => t.code === code);
-                      if (found) setSpkluTariffPerKwh(String(found.pricePerUnit));
-                    }}
-                    className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-800 focus:border-[#2563EB] focus:outline-none"
-                  >
-                    {spkluTariffs.map((t) => (
-                      <option key={t.id || t.code} value={t.code}>
-                        {t.name} ({formatRupiah(t.pricePerUnit)}/kWh)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
               <div className="mt-2.5">
                 <div className="mb-1 flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-slate-600">Porsi Charging Rumah</span>
