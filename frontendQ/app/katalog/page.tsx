@@ -41,7 +41,7 @@ export default function EvCatalogFilterPage() {
   const [models, setModels] = useState<EvModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [incentives, setIncentives] = useState<EvIncentive[]>([]);
-  const [selectedIncentiveId, setSelectedIncentiveId] = useState<string>("AUTO");
+  const [selectedIncentiveId, setSelectedIncentiveId] = useState<string>("NONE");
 
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("Semua");
@@ -105,16 +105,9 @@ export default function EvCatalogFilterPage() {
     }
 
     let applied: EvIncentive | null = null;
-    if (selectedIncentiveId === "AUTO") {
-      applied =
-        incentives.find(
-          (i) => i.isActive && (i.vehicleType === model.category || i.vehicleType === "Semua")
-        ) || null;
-    } else {
-      const match = incentives.find((i) => i.id === selectedIncentiveId);
-      if (match && (match.vehicleType === model.category || match.vehicleType === "Semua")) {
-        applied = match;
-      }
+    const match = incentives.find((i) => i.id === selectedIncentiveId);
+    if (match && (match.vehicleType === model.category || match.vehicleType === "Semua")) {
+      applied = match;
     }
 
     if (!applied) {
@@ -301,25 +294,22 @@ export default function EvCatalogFilterPage() {
             </div>
           </div>
 
-          {/* Baris Simulasi Insentif & Pajak EV (Integrasi PBI 68: Superadmin) */}
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+          {/* Baris Simulasi Insentif & Pajak EV */}
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="grid h-6 w-6 place-items-center rounded-lg bg-amber-500 text-white font-bold text-xs">
+                <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#EEF5FF] text-xs font-bold text-[#2563EB]">
                   %
                 </span>
                 <div>
-                  <h4 className="text-xs font-bold text-amber-950">
+                  <h4 className="text-xs font-bold text-slate-900">
                     Simulasi Insentif &amp; Subsidi EV Pemerintah
                   </h4>
-                  <p className="text-[11px] text-amber-800">
+                  <p className="text-[11px] text-slate-500">
                     Pilih kebijakan fiskal resmi yang dikelola Superadmin untuk melihat potongan harga OTR dan pembebasan pajak.
                   </p>
                 </div>
               </div>
-              <span className="rounded-md bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                PBI 68 Superadmin
-              </span>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -332,33 +322,27 @@ export default function EvCatalogFilterPage() {
                   data-testid="catalog-incentive-select"
                   value={selectedIncentiveId}
                   onChange={(e) => setSelectedIncentiveId(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-amber-300 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#2563EB] focus:outline-none"
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#2563EB] focus:outline-none"
                 >
-                  <option value="AUTO">Otomatis Diterapkan (Semua Kebijakan Aktif)</option>
+                  <option value="NONE">Tanpa Insentif (Harga OTR Normal)</option>
                   {incentives.map((inc) => (
                     <option key={inc.id} value={inc.id}>
                       {inc.name} ({inc.vehicleType}) — {inc.valueType === "FIXED_AMOUNT" ? formatRupiah(inc.value) : `${inc.value}%`}
                     </option>
                   ))}
-                  <option value="NONE">Tanpa Insentif (Harga OTR Normal)</option>
                 </select>
               </div>
 
               <div className="flex items-center">
                 {selectedIncentiveObj ? (
-                  <div className="w-full rounded-xl border border-amber-200 bg-white/90 p-2.5 text-[11px] text-amber-950">
-                    <span className="font-bold text-amber-900">{selectedIncentiveObj.name}: </span>
-                    <span className="text-amber-800">
+                  <div className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-2.5 text-[11px] text-slate-700">
+                    <span className="font-bold text-slate-900">{selectedIncentiveObj.name}: </span>
+                    <span className="text-slate-600">
                       {selectedIncentiveObj.calculationBasis || selectedIncentiveObj.description || "Kebijakan insentif aktif"}
                     </span>
                   </div>
-                ) : selectedIncentiveId === "AUTO" ? (
-                  <div className="w-full rounded-xl border border-amber-200 bg-white/90 p-2.5 text-[11px] text-amber-950">
-                    <span className="font-bold text-amber-900">Kebijakan Otomatis Aktif: </span>
-                    <span>Subsidi Rp 7 jt untuk motor listrik &amp; Insentif PPN DTP 10% untuk mobil listrik diterapkan otomatis.</span>
-                  </div>
                 ) : (
-                  <div className="w-full rounded-xl border border-slate-200 bg-white/90 p-2.5 text-[11px] italic text-slate-500">
+                  <div className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-2.5 text-[11px] italic text-slate-500">
                     Harga ditampilkan normal sesuai OTR tanpa subsidi pemerintah.
                   </div>
                 )}
