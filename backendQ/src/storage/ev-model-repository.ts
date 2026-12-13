@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { EvModel, EvModelInput, VehicleCategory } from "../types/domain.js";
@@ -342,9 +343,9 @@ class EvModelRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (fs.existsSync(EV_MODELS_FILE)) {
+    if (dataStore.exists(EV_MODELS_FILE)) {
       try {
-        const raw = fs.readFileSync(EV_MODELS_FILE, "utf-8");
+        const raw = dataStore.read(EV_MODELS_FILE);
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.models = parsed;
@@ -364,7 +365,7 @@ class EvModelRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(EV_MODELS_FILE, JSON.stringify(this.models, null, 2), "utf-8");
+    dataStore.write(EV_MODELS_FILE, JSON.stringify(this.models, null, 2));
   }
 
   public list(filters: EvModelFilterOptions = {}): EvModel[] {

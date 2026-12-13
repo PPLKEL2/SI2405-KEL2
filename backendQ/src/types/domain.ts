@@ -660,6 +660,8 @@ export interface EvPurchasePlanInput {
   targetPurchaseMonth?: string;
   status?: EvPurchasePlanStatus;
   notes?: string;
+}
+
 // PBI 24: Laporan Hasil Simulasi dalam Bentuk PDF
 export type ReportSectionKey =
   | "ringkasan"

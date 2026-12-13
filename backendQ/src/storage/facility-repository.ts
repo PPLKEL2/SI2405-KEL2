@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -398,9 +399,9 @@ class FacilityRepository {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
 
-    if (fs.existsSync(FACILITIES_FILE)) {
+    if (dataStore.exists(FACILITIES_FILE)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(FACILITIES_FILE, "utf-8"));
+        const parsed = JSON.parse(dataStore.read(FACILITIES_FILE));
         if (Array.isArray(parsed) && parsed.length > 0) {
           const defaultOwnerById = new Map(
             DEFAULT_FACILITIES.map((df) => [df.id, df.ownerMitraId])
@@ -426,9 +427,9 @@ class FacilityRepository {
       this.saveFacilities();
     }
 
-    if (fs.existsSync(SERVICE_TARIFFS_FILE)) {
+    if (dataStore.exists(SERVICE_TARIFFS_FILE)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(SERVICE_TARIFFS_FILE, "utf-8"));
+        const parsed = JSON.parse(dataStore.read(SERVICE_TARIFFS_FILE));
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.serviceTariffs = parsed;
         }
@@ -445,15 +446,11 @@ class FacilityRepository {
   }
 
   private saveFacilities(): void {
-    fs.writeFileSync(FACILITIES_FILE, JSON.stringify(this.facilities, null, 2), "utf-8");
+    dataStore.write(FACILITIES_FILE, JSON.stringify(this.facilities, null, 2));
   }
 
   private saveServiceTariffs(): void {
-    fs.writeFileSync(
-      SERVICE_TARIFFS_FILE,
-      JSON.stringify(this.serviceTariffs, null, 2),
-      "utf-8"
-    );
+    dataStore.write(SERVICE_TARIFFS_FILE, JSON.stringify(this.serviceTariffs, null, 2));
   }
 
   public listFacilities(filters: {

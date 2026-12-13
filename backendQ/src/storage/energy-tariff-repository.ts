@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -254,9 +255,9 @@ class EnergyTariffRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (fs.existsSync(TARIFFS_FILE)) {
+    if (dataStore.exists(TARIFFS_FILE)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(TARIFFS_FILE, "utf-8"));
+        const parsed = JSON.parse(dataStore.read(TARIFFS_FILE));
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.tariffs = parsed;
         }
@@ -269,9 +270,9 @@ class EnergyTariffRepository {
       this.saveTariffs();
     }
 
-    if (fs.existsSync(HISTORIES_FILE)) {
+    if (dataStore.exists(HISTORIES_FILE)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(HISTORIES_FILE, "utf-8"));
+        const parsed = JSON.parse(dataStore.read(HISTORIES_FILE));
         if (Array.isArray(parsed)) {
           this.histories = parsed;
         }
@@ -283,11 +284,11 @@ class EnergyTariffRepository {
   }
 
   private saveTariffs(): void {
-    fs.writeFileSync(TARIFFS_FILE, JSON.stringify(this.tariffs, null, 2), "utf-8");
+    dataStore.write(TARIFFS_FILE, JSON.stringify(this.tariffs, null, 2));
   }
 
   private saveHistories(): void {
-    fs.writeFileSync(HISTORIES_FILE, JSON.stringify(this.histories, null, 2), "utf-8");
+    dataStore.write(HISTORIES_FILE, JSON.stringify(this.histories, null, 2));
   }
 
   public getAllTariffs(): EnergyTariff[] {

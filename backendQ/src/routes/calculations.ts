@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../auth/security.js";
+import { isDbEnabled } from "../storage/db.js";
 import {
   calculateBatteryDegradation,
   calculateBatteryFeasibility,
@@ -33,6 +34,7 @@ calculationsRouter.get("/health", (_req: Request, res: Response) => {
   res.json({
     status: "ok",
     service: "MobilitiQ Sprint 1 API",
+    storage: isDbEnabled() ? "supabase" : "local-json",
     timestamp: new Date().toISOString(),
   });
 });

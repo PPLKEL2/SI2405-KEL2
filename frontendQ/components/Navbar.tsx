@@ -27,6 +27,7 @@ const USER_CALCULATOR_GROUPS: Array<{ title: string; items: NavLinkItem[] }> = [
       { label: "Perawatan", href: "/kalkulator/perawatan", desc: "Servis berkala BBM vs EV" },
       { label: "Energi EV", href: "/kalkulator/energi-ev", desc: "Konsumsi kWh & tarif campuran" },
       { label: "Bandingkan", href: "/kalkulator/komparasi-biaya", desc: "Komparasi BBM vs listrik" },
+      { label: "Emisi", href: "/kalkulator/emisi", desc: "Estimasi emisi karbon" },
     ],
   },
   {
@@ -43,6 +44,7 @@ const USER_CALCULATOR_GROUPS: Array<{ title: string; items: NavLinkItem[] }> = [
     items: [
       { label: "TCO Multi-Tahun", href: "/kalkulator/tco", desc: "Total biaya kepemilikan 1–15 th" },
       { label: "Balik Modal", href: "/kalkulator/balik-modal", desc: "Payback period & BEP transisi" },
+      { label: "Cicilan EV", href: "/kalkulator/cicilan-ev", desc: "Dana awal & cicilan pembelian" },
     ],
   },
 ];
@@ -51,6 +53,7 @@ const USER_DIRECT_LINKS: NavLinkItem[] = [
   { label: "Katalog EV", href: "/katalog" },
   { label: "Peta Fasilitas", href: "/fasilitas/peta" },
   { label: "Konsultasi", href: "/konsultasi" },
+  { label: "Rencana EV", href: "/rencana-ev" },
   { label: "Laporan PDF", href: "/laporan" },
 ];
 
@@ -107,30 +110,6 @@ export function Navbar() {
   const isUserRole = user?.role === "USER";
   const isCalculatorActive = pathname.startsWith("/kalkulator");
 
-  const flatLinks: NavLinkItem[] =
-  const publicNavLinks = [
-    { label: "Kalkulator BBM", href: "/kalkulator/bbm" },
-    { label: "Perawatan", href: "/kalkulator/perawatan" },
-    { label: "Energi EV", href: "/kalkulator/energi-ev" },
-    { label: "Charging Rumah", href: "/kalkulator/charging-rumah" },
-    { label: "Jarak Tempuh", href: "/kalkulator/baterai-ev" },
-    { label: "Degradasi Baterai", href: "/kalkulator/degradasi-baterai" },
-    { label: "Ganti Baterai", href: "/kalkulator/penggantian-baterai" },
-    { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
-    { label: "Emisi", href: "/kalkulator/emisi" },
-    { label: "Katalog EV", href: "/katalog" },
-    { label: "Peta Fasilitas", href: "/fasilitas/peta" },
-    { label: "Konsultasi", href: "/konsultasi" },
-    { label: "Rencana EV", href: "/rencana-ev" },
-    { label: "TCO", href: "/kalkulator/tco" },
-    { label: "Balik Modal", href: "/kalkulator/balik-modal" },
-    { label: "Cicilan EV", href: "/kalkulator/cicilan-ev" },
-    { label: "Katalog EV", href: "/katalog" },
-    { label: "Peta Fasilitas", href: "/fasilitas/peta" },
-    { label: "Konsultasi", href: "/konsultasi" },
-    { label: "Laporan PDF", href: "/laporan" },
-  ];
-
   const roleNavLinks =
     user?.role === "MITRA"
       ? MITRA_NAV_LINKS
@@ -139,6 +118,8 @@ export function Navbar() {
       : isUserRole
       ? USER_DIRECT_LINKS
       : GUEST_NAV_LINKS;
+
+  const flatLinks: NavLinkItem[] = roleNavLinks;
 
   const roleLabel =
     user?.role === "MITRA"
@@ -321,13 +302,22 @@ export function Navbar() {
               </button>
             </div>
           ) : (
-            <Link
-              href="/login"
-              data-testid="nav-login-link"
-              className="inline-flex h-9 items-center justify-center rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
-            >
-              Masuk
-            </Link>
+            <>
+              <Link
+                href="/register"
+                data-testid="nav-register-link"
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB]"
+              >
+                Daftar
+              </Link>
+              <Link
+                href="/login"
+                data-testid="nav-login-link"
+                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+              >
+                Masuk
+              </Link>
+            </>
           )}
 
           {/* Mobile hamburger */}
@@ -429,14 +419,24 @@ export function Navbar() {
                 </button>
               </div>
             ) : (
-              <Link
-                href="/login"
-                data-testid="mobile-login-link"
-                onClick={() => setMobileOpen(false)}
-                className="block w-full rounded-xl bg-[#2563EB] py-2 text-center text-xs font-bold text-white"
-              >
-                Masuk ke Akun
-              </Link>
+              <div className="space-y-2">
+                <Link
+                  href="/register"
+                  data-testid="mobile-register-link"
+                  onClick={() => setMobileOpen(false)}
+                  className="block w-full rounded-xl border border-slate-200 bg-white py-2 text-center text-xs font-bold text-slate-700"
+                >
+                  Daftar Akun Baru
+                </Link>
+                <Link
+                  href="/login"
+                  data-testid="mobile-login-link"
+                  onClick={() => setMobileOpen(false)}
+                  className="block w-full rounded-xl bg-[#2563EB] py-2 text-center text-xs font-bold text-white"
+                >
+                  Masuk ke Akun
+                </Link>
+              </div>
             )}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -42,15 +43,15 @@ export class SimulationRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (!fs.existsSync(SIMULATION_HISTORY_FILE)) {
-      fs.writeFileSync(SIMULATION_HISTORY_FILE, "[]", "utf-8");
+    if (!dataStore.exists(SIMULATION_HISTORY_FILE)) {
+      dataStore.write(SIMULATION_HISTORY_FILE, "[]");
     }
   }
 
   private readAll(): StoredSimulationRecord[] {
     this.ensureFile();
     try {
-      const raw = fs.readFileSync(SIMULATION_HISTORY_FILE, "utf-8");
+      const raw = dataStore.read(SIMULATION_HISTORY_FILE);
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? (parsed as StoredSimulationRecord[]) : [];
     } catch {
@@ -60,11 +61,7 @@ export class SimulationRepository {
 
   private writeAll(records: StoredSimulationRecord[]): void {
     this.ensureFile();
-    fs.writeFileSync(
-      SIMULATION_HISTORY_FILE,
-      JSON.stringify(records.slice(0, MAX_RECORDS), null, 2),
-      "utf-8"
-    );
+    dataStore.write(SIMULATION_HISTORY_FILE, JSON.stringify(records.slice(0, MAX_RECORDS), null, 2));
   }
 
   list(moduleFilter?: SimulationModuleType): StoredSimulationRecord[] {

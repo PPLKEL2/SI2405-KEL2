@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiHttpError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -253,6 +254,17 @@ export default function LoginPage() {
               {loading ? "Memverifikasi..." : "Lanjutkan dengan Email"}
             </button>
           </form>
+
+          <p className="mt-5 text-center text-xs text-slate-500">
+            Belum punya akun?{" "}
+            <Link
+              href="/register"
+              data-testid="login-register-link"
+              className="font-bold text-[#2563EB] hover:underline"
+            >
+              Daftar sekarang
+            </Link>
+          </p>
 
           {/* Green Reassurance (Figma F04) */}
           <div className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs font-semibold text-emerald-700">

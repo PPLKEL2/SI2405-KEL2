@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HomeChargerInput, HomeChargerProduct } from "../types/domain.js";
@@ -241,9 +242,9 @@ class HomeChargerRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (fs.existsSync(HOME_CHARGERS_FILE)) {
+    if (dataStore.exists(HOME_CHARGERS_FILE)) {
       try {
-        const raw = fs.readFileSync(HOME_CHARGERS_FILE, "utf-8");
+        const raw = dataStore.read(HOME_CHARGERS_FILE);
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
           this.items = parsed;
@@ -263,7 +264,7 @@ class HomeChargerRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(HOME_CHARGERS_FILE, JSON.stringify(this.items, null, 2), "utf-8");
+    dataStore.write(HOME_CHARGERS_FILE, JSON.stringify(this.items, null, 2));
   }
 
   public listActive(): HomeChargerProduct[] {

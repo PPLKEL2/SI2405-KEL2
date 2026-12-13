@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -146,10 +147,10 @@ class FacilityOperationalStatusRepository {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
 
-    if (fs.existsSync(OPERATIONAL_STATUSES_FILE)) {
+    if (dataStore.exists(OPERATIONAL_STATUSES_FILE)) {
       try {
         const parsed = JSON.parse(
-          fs.readFileSync(OPERATIONAL_STATUSES_FILE, "utf-8")
+          dataStore.read(OPERATIONAL_STATUSES_FILE)
         );
         if (Array.isArray(parsed)) {
           this.records = parsed;
@@ -172,11 +173,7 @@ class FacilityOperationalStatusRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(
-      OPERATIONAL_STATUSES_FILE,
-      JSON.stringify(this.records, null, 2),
-      "utf-8"
-    );
+    dataStore.write(OPERATIONAL_STATUSES_FILE, JSON.stringify(this.records, null, 2));
   }
 
   public listAll(): FacilityOperationalStatus[] {

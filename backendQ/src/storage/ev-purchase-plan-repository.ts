@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -171,15 +172,15 @@ class EvPurchasePlanRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (!fs.existsSync(PLANS_FILE)) {
-      fs.writeFileSync(PLANS_FILE, "[]\n", "utf-8");
+    if (!dataStore.exists(PLANS_FILE)) {
+      dataStore.write(PLANS_FILE, "[]\n");
     }
   }
 
   private readAll(): EvPurchasePlan[] {
     this.ensureFile();
     try {
-      const raw = fs.readFileSync(PLANS_FILE, "utf-8").trim();
+      const raw = dataStore.read(PLANS_FILE).trim();
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed)
@@ -192,7 +193,7 @@ class EvPurchasePlanRepository {
 
   private writeAll(records: EvPurchasePlan[]): void {
     this.ensureFile();
-    fs.writeFileSync(PLANS_FILE, `${JSON.stringify(records, null, 2)}\n`, "utf-8");
+    dataStore.write(PLANS_FILE, `${JSON.stringify(records, null, 2)}\n`);
   }
 
   listByUser(userId: string): EvPurchasePlanWithProgress[] {

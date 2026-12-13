@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { UserAccount } from "../types/domain.js";
@@ -70,9 +71,9 @@ class UserRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (fs.existsSync(USERS_FILE)) {
+    if (dataStore.exists(USERS_FILE)) {
       try {
-        const raw = fs.readFileSync(USERS_FILE, "utf-8");
+        const raw = dataStore.read(USERS_FILE);
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.users = parsed;
@@ -92,7 +93,7 @@ class UserRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(USERS_FILE, JSON.stringify(this.users, null, 2), "utf-8");
+    dataStore.write(USERS_FILE, JSON.stringify(this.users, null, 2));
   }
 
   public getAllUsers(): UserAccount[] {
@@ -109,6 +110,22 @@ class UserRepository {
   public findById(id: string): UserAccount | undefined {
     this.ensureInitialized();
     return this.users.find((u) => u.id === id);
+  }
+
+  /** Menambah akun baru. Mengembalikan false jika email sudah dipakai (tidak peka huruf besar/kecil). */
+  public addUser(user: UserAccount): boolean {
+    this.ensureInitialized();
+    if (this.findByEmail(user.email)) return false;
+    this.users.push({ ...user });
+    this.saveToFile();
+    return true;
+  }
+
+  /** Dipakai untuk membatalkan pendaftaran bila penyimpanan ke database gagal. */
+  public removeUserById(id: string): void {
+    this.ensureInitialized();
+    this.users = this.users.filter((u) => u.id !== id);
+    this.saveToFile();
   }
 
   public replaceAllUsers(users: UserAccount[]): void {
