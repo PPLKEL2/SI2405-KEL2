@@ -986,6 +986,228 @@ export interface CompiledPdfReport {
   };
 }
 
+// PBI 21: Perbandingan Total Biaya Kepemilikan (TCO) Multi-Tahun
+export interface TcoCalculationInput {
+  ownershipYears: number;
+  dailyDistanceKm: number;
+  iceVehicleName?: string;
+  icePurchasePriceIdr: number;
+  iceKmPerLiter: number;
+  fuelPricePerLiter: number;
+  iceAnnualMaintenanceIdr?: number;
+  iceAnnualTaxIdr?: number;
+  evVehicleName?: string;
+  evPurchasePriceIdr: number;
+  evIncentiveDiscountIdr?: number;
+  evIncentiveLabel?: string | null;
+  evConsumptionKwh100km: number;
+  homeTariffPerKwh: number;
+  spkluTariffPerKwh: number;
+  homeChargingPercentage?: number;
+  evAnnualMaintenanceIdr?: number;
+  evAnnualTaxIdr?: number;
+  evBatteryScheme?: "BUYOUT" | "RENTAL";
+  evBatteryMonthlyRentalIdr?: number;
+  evBatteryReplacementCostIdr?: number;
+}
+
+export interface TcoComponentBreakdown {
+  key: string;
+  label: string;
+  description: string;
+  iceTotalIdr: number;
+  evTotalIdr: number;
+  differenceIdr: number;
+  iceSharePct: number;
+  evSharePct: number;
+}
+
+export interface TcoYearlyPoint {
+  year: number;
+  iceCumulativeIdr: number;
+  evCumulativeIdr: number;
+  cumulativeDifferenceIdr: number;
+  evIsCheaper: boolean;
+}
+
+export interface TcoCalculationResult {
+  ownershipYears: number;
+  dailyDistanceKm: number;
+  annualDistanceKm: number;
+  totalDistanceKm: number;
+  iceVehicleName: string;
+  evVehicleName: string;
+  evIncentiveLabel: string | null;
+  ice: {
+    purchasePriceIdr: number;
+    annualEnergyCostIdr: number;
+    totalEnergyCostIdr: number;
+    annualMaintenanceIdr: number;
+    totalMaintenanceIdr: number;
+    annualTaxIdr: number;
+    totalTaxIdr: number;
+    annualOperationalIdr: number;
+    totalOperationalIdr: number;
+    totalCostIdr: number;
+    costPerYearIdr: number;
+    costPerMonthIdr: number;
+    costPerKmIdr: number;
+  };
+  ev: {
+    grossPurchasePriceIdr: number;
+    incentiveDiscountIdr: number;
+    netPurchasePriceIdr: number;
+    blendedTariffPerKwh: number;
+    annualEnergyCostIdr: number;
+    totalEnergyCostIdr: number;
+    annualMaintenanceIdr: number;
+    totalMaintenanceIdr: number;
+    annualTaxIdr: number;
+    totalTaxIdr: number;
+    batteryScheme: "BUYOUT" | "RENTAL";
+    batteryMonthlyRentalIdr: number;
+    annualBatteryCostIdr: number;
+    totalBatteryCostIdr: number;
+    annualOperationalIdr: number;
+    totalOperationalIdr: number;
+    totalCostIdr: number;
+    costPerYearIdr: number;
+    costPerMonthIdr: number;
+    costPerKmIdr: number;
+  };
+  totalDifferenceIdr: number;
+  absoluteDifferenceIdr: number;
+  savingsPercentage: number;
+  moreEconomicalOption: "EV" | "ICE" | "EQUAL";
+  annualOperationalSavingsIdr: number;
+  monthlyOperationalSavingsIdr: number;
+  initialPriceGapIdr: number;
+  breakEvenMonths: number | null;
+  breakEvenYear: number | null;
+  recommendationSummary: string;
+  components: TcoComponentBreakdown[];
+  yearlyProjection: TcoYearlyPoint[];
+}
+
+// PBI 22: Analisis Waktu Balik Modal (Payback Period / BEP) EV
+export type PaybackStatus =
+  | "IMMEDIATE"
+  | "ACHIEVED_WITHIN_PERIOD"
+  | "EXCEEDS_SIMULATION_PERIOD"
+  | "NEVER_RECOVERED";
+
+export type FinancialFeasibilityRating =
+  | "SANGAT_LAYAK"
+  | "LAYAK"
+  | "PERLU_PERTIMBANGAN"
+  | "TIDAK_LAYAK";
+
+export interface PaybackAssumptionItem {
+  key: string;
+  label: string;
+  value: string;
+  note?: string;
+}
+
+export interface PaybackTimelinePoint {
+  year: number;
+  month: number;
+  cumulativeSavingsIdr: number;
+  remainingGapIdr: number;
+  netBalanceIdr: number;
+  recoveryPct: number;
+  isRecovered: boolean;
+}
+
+export interface PaybackCalculationInput {
+  mode?: "VEHICLE" | "MANUAL";
+  simulationPeriodYears: number;
+  manualInitialGapIdr?: number;
+  manualMonthlySavingsIdr?: number;
+  dailyDistanceKm?: number;
+  iceVehicleName?: string;
+  icePurchasePriceIdr?: number;
+  iceKmPerLiter?: number;
+  fuelPricePerLiter?: number;
+  iceAnnualMaintenanceIdr?: number;
+  iceAnnualTaxIdr?: number;
+  evVehicleName?: string;
+  evPurchasePriceIdr?: number;
+  evIncentiveDiscountIdr?: number;
+  evIncentiveLabel?: string | null;
+  evHomeChargerSetupCostIdr?: number;
+  evConsumptionKwh100km?: number;
+  homeTariffPerKwh?: number;
+  spkluTariffPerKwh?: number;
+  homeChargingPercentage?: number;
+  evAnnualMaintenanceIdr?: number;
+  evAnnualTaxIdr?: number;
+  evBatteryScheme?: "BUYOUT" | "RENTAL";
+  evBatteryMonthlyRentalIdr?: number;
+}
+
+export interface PaybackCalculationResult {
+  mode: "VEHICLE" | "MANUAL";
+  simulationPeriodYears: number;
+  simulationPeriodMonths: number;
+  iceInitialInvestmentIdr: number;
+  evGrossPurchasePriceIdr: number;
+  evIncentiveDiscountIdr: number;
+  evHomeChargerSetupCostIdr: number;
+  evNetInitialInvestmentIdr: number;
+  initialInvestmentGapIdr: number;
+  iceMonthlyOperationalIdr: number;
+  evMonthlyOperationalIdr: number;
+  monthlySavingsIdr: number;
+  annualSavingsIdr: number;
+  paybackStatus: PaybackStatus;
+  statusLabel: string;
+  statusDescription: string;
+  isAchievedWithinPeriod: boolean;
+  paybackMonthsExact: number | null;
+  paybackMonths: number | null;
+  paybackYearsExact: number | null;
+  paybackYearsPart: number | null;
+  paybackRemainingMonths: number | null;
+  paybackFormatted: string;
+  totalSavingsInPeriodIdr: number;
+  recoveryPercentageInPeriod: number;
+  remainingGapAtEndOfPeriodIdr: number;
+  netProfitAtEndOfPeriodIdr: number;
+  financialFeasibility: FinancialFeasibilityRating;
+  feasibilityLabel: string;
+  recommendationNote: string;
+  formulaSummary: string;
+  assumptions: PaybackAssumptionItem[];
+  timeline: PaybackTimelinePoint[];
+}
+
+// PBI 27: Manajemen Katalog Home Charger (Admin Mitra -> PBI 19)
+export interface HomeChargerProduct {
+  id: string;
+  ownerMitraId: string;
+  ownerMitraName: string;
+  brand: string;
+  modelName: string;
+  chargerPowerKw: number;
+  connectorType: string;
+  devicePriceIdr: number;
+  dataSource: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HomeChargerInput {
+  brand: string;
+  modelName: string;
+  chargerPowerKw: number | string;
+  connectorType: string;
+  devicePriceIdr: number | string;
+  dataSource: string;
+  isActive?: boolean;
+}
+
 
 
 

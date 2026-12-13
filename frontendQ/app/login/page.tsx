@@ -37,7 +37,16 @@ export default function LoginPage() {
       });
 
       await refreshUser();
-      router.push(res.data.redirectTo || "/kalkulator/bbm");
+      const rawRedirect =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("redirect")
+          : null;
+      // ponytail: guard against open redirect, only allow same-origin relative paths
+      const safeRedirect =
+        rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && rawRedirect !== "/login"
+          ? rawRedirect
+          : null;
+      router.push(safeRedirect || res.data.redirectTo || "/kalkulator/bbm");
     } catch (err) {
       if (err instanceof ApiHttpError) {
         setErrorMessage(err.message);

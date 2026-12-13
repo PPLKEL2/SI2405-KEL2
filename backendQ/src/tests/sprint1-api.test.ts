@@ -224,7 +224,7 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.equal(resMitra.status, 200);
     assert.equal(resMitra.data.data.user.role, "MITRA");
     assert.equal(resMitra.data.data.user.passwordHash, undefined);
-    assert.equal(resMitra.data.data.redirectTo, "/mitra/katalog");
+    assert.equal(resMitra.data.data.redirectTo, "/mitra");
     mitraCookie = extractCookieToken(resMitra.setCookie);
 
     const resSuper = await apiRequest("/auth/login", {
@@ -707,5 +707,62 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     });
     assert.equal(missingConsumption.ok, false);
     assert.ok(missingConsumption.errors?.consumptionKwh100km);
+  });
+
+  test("PBI 21 & PBI 22: Endpoint TCO Multi-Tahun & Waktu Balik Modal (Payback)", async () => {
+    const tcoRes = await apiRequest("/calculations/tco", {
+      method: "POST",
+      body: {
+        ownershipYears: 5,
+        dailyDistanceKm: 60,
+        icePurchasePriceIdr: 23000000,
+        iceKmPerLiter: 45,
+        fuelPricePerLiter: 10000,
+        iceAnnualMaintenanceIdr: 1200000,
+        iceAnnualTaxIdr: 350000,
+        evPurchasePriceIdr: 28000000,
+        evIncentiveDiscountIdr: 7000000,
+        evConsumptionKwh100km: 3.1,
+        homeTariffPerKwh: 1444.7,
+        spkluTariffPerKwh: 2466,
+        homeChargingPercentage: 85,
+        evAnnualMaintenanceIdr: 350000,
+        evAnnualTaxIdr: 50000,
+      },
+    });
+    assert.equal(tcoRes.status, 200);
+    assert.equal(tcoRes.data.data.ownershipYears, 5);
+    assert.ok(tcoRes.data.data.components.length > 0);
+    assert.equal(tcoRes.data.data.yearlyProjection.length, 6);
+
+    const tcoBad = await apiRequest("/calculations/tco", {
+      method: "POST",
+      body: { ownershipYears: 0, dailyDistanceKm: 60 },
+    });
+    assert.equal(tcoBad.status, 400);
+
+    const paybackRes = await apiRequest("/calculations/payback", {
+      method: "POST",
+      body: {
+        mode: "MANUAL",
+        simulationPeriodYears: 5,
+        manualInitialGapIdr: 12000000,
+        manualMonthlySavingsIdr: 500000,
+      },
+    });
+    assert.equal(paybackRes.status, 200);
+    assert.equal(paybackRes.data.data.paybackStatus, "ACHIEVED_WITHIN_PERIOD");
+    assert.equal(paybackRes.data.data.paybackMonths, 24);
+
+    const paybackBad = await apiRequest("/calculations/payback", {
+      method: "POST",
+      body: {
+        mode: "MANUAL",
+        simulationPeriodYears: 0,
+        manualInitialGapIdr: 12000000,
+        manualMonthlySavingsIdr: 500000,
+      },
+    });
+    assert.equal(paybackBad.status, 400);
   });
 });

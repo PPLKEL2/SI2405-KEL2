@@ -12,13 +12,6 @@ const FALLBACK_BBM_TARIFFS = [
   { code: "BBM_BIOSOLAR_CN48", name: "Bio Solar Subsidi (CN 48)", category: "BBM", pricePerUnit: 6800 },
 ];
 
-const FALLBACK_BBM_TARIFFS = [
-  { code: "BBM_PERTALITE_RON90", name: "Pertalite (RON 90)", category: "BBM", pricePerUnit: 10000 },
-  { code: "BBM_PERTAMAX_RON92", name: "Pertamax (RON 92)", category: "BBM", pricePerUnit: 12950 },
-  { code: "BBM_PERTAMAX_TURBO_RON98", name: "Pertamax Turbo (RON 98)", category: "BBM", pricePerUnit: 14400 },
-  { code: "BBM_BIOSOLAR_CN48", name: "Bio Solar Subsidi (CN 48)", category: "BBM", pricePerUnit: 6800 },
-];
-
 export default function ComparisonCalculatorPage() {
   const [fuelTariffs, setFuelTariffs] = useState<any[]>(FALLBACK_BBM_TARIFFS);
   const [fuelTypeCode, setFuelTypeCode] = useState("BBM_PERTALITE_RON90");
@@ -30,8 +23,6 @@ export default function ComparisonCalculatorPage() {
   const [homeTariffPerKwh, setHomeTariffPerKwh] = useState("1444.7");
   const [spkluTariffPerKwh, setSpkluTariffPerKwh] = useState("2466");
   const [homeChargingPercentage, setHomeChargingPercentage] = useState("85");
-  const [incentivePolicies, setIncentivePolicies] = useState<any[]>([]);
-  const [selectedIncentiveId, setSelectedIncentiveId] = useState<string>("");
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -256,7 +247,7 @@ export default function ComparisonCalculatorPage() {
 
   return (
     <AppShell>
-      <div className="max-w-[1180px]">
+      <div className="mx-auto w-full">
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
             Komparasi Biaya BBM vs Listrik
