@@ -1,0 +1,856 @@
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/backendQ/src/calculations/sprint1-calculators.ts ../merged/backendQ/src/calculations/sprint1-calculators.ts
+--- a/backendQ/src/calculations/sprint1-calculators.ts	2026-12-13 09:28:43.000000000 +0000
++++ b/backendQ/src/calculations/sprint1-calculators.ts	2026-12-13 09:39:07.636819984 +0000
+@@ -21,12 +21,19 @@
+   IceMaintenanceResult,
+   MaintenanceComponentItem,
+   MaintenanceComparisonData,
++  VehicleFinancingInput,
++  VehicleFinancingResult,
+ } from "../types/domain.js";
+ import {
+   BATTERY_DEGRADATION_MODELS,
+   BATTERY_REPLACEMENT_PRICE_PRESETS,
+   ICE_VEHICLE_PRESETS,
+   EV_MAINTENANCE_PRESETS,
++  FINANCING_DEFAULT_INTEREST_RATE_PCT,
++  FINANCING_MAX_INTEREST_RATE_PCT,
++  FINANCING_MAX_VEHICLE_PRICE_IDR,
++  FINANCING_MIN_VEHICLE_PRICE_IDR,
++  FINANCING_TENOR_OPTIONS_MONTHS,
+ } from "../data/reference-presets.js";
+ 
+ // PBI 01: Kalkulator Biaya BBM Kendaraan Konvensional
+@@ -1207,5 +1214,118 @@
+   };
+ }
+ 
++// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV
+ 
++/**
++ * Parser angka ketat untuk input uang/persen. Mendukung "250000000", "250.000.000",
++ * "Rp 250.000.000" dan desimal koma ("7,5"). Menolak huruf, notasi ilmiah ("1e2") dan string kosong.
++ */
++function parseStrictNumber(raw: unknown): number {
++  if (raw === undefined || raw === null) return NaN;
++  if (typeof raw === "number") return Number.isFinite(raw) ? raw : NaN;
++  let text = String(raw).trim().replace(/^rp\.?\s*/i, "").replace(/\s+/g, "");
++  if (text === "") return NaN;
++  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) {
++    text = text.replace(/\./g, "").replace(",", ".");
++  } else if (/^\d+(,\d+)?$/.test(text)) {
++    text = text.replace(",", ".");
++  } else if (!/^\d+(\.\d+)?$/.test(text)) {
++    return NaN;
++  }
++  return Number(text);
++}
++
++export function calculateVehicleFinancing(input: Partial<VehicleFinancingInput>): {
++  ok: boolean;
++  data?: VehicleFinancingResult;
++  errors?: Record<string, string>;
++} {
++  const errors: Record<string, string> = {};
++  const formatIdr = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
++
++  // Subtask 3: validasi harga kendaraan
++  const price = parseStrictNumber(input.vehiclePriceIdr);
++  if (input.vehiclePriceIdr === undefined || String(input.vehiclePriceIdr).trim() === "") {
++    errors.vehiclePriceIdr = "Harga kendaraan wajib diisi.";
++  } else if (!Number.isFinite(price)) {
++    errors.vehiclePriceIdr = "Harga kendaraan harus berupa angka (contoh: 250000000).";
++  } else if (price < FINANCING_MIN_VEHICLE_PRICE_IDR) {
++    errors.vehiclePriceIdr = `Harga kendaraan minimal ${formatIdr(FINANCING_MIN_VEHICLE_PRICE_IDR)}.`;
++  } else if (price > FINANCING_MAX_VEHICLE_PRICE_IDR) {
++    errors.vehiclePriceIdr = `Harga kendaraan maksimal ${formatIdr(FINANCING_MAX_VEHICLE_PRICE_IDR)}.`;
++  }
++
++  // Validasi uang muka (boleh 0, wajib lebih kecil dari harga kendaraan)
++  const downPayment = parseStrictNumber(input.downPaymentIdr);
++  if (input.downPaymentIdr === undefined || String(input.downPaymentIdr).trim() === "") {
++    errors.downPaymentIdr = "Uang muka wajib diisi (isi 0 jika tanpa uang muka).";
++  } else if (!Number.isFinite(downPayment)) {
++    errors.downPaymentIdr = "Uang muka harus berupa angka (contoh: 50000000).";
++  } else if (downPayment < 0) {
++    errors.downPaymentIdr = "Uang muka tidak boleh negatif.";
++  } else if (!errors.vehiclePriceIdr && downPayment >= price) {
++    errors.downPaymentIdr = "Uang muka harus lebih kecil dari harga kendaraan.";
++  }
++
++  // Validasi tenor (hanya pilihan yang tersedia)
++  const tenorRaw = parseStrictNumber(input.tenorMonths);
++  const tenorOptions = FINANCING_TENOR_OPTIONS_MONTHS as readonly number[];
++  if (input.tenorMonths === undefined || String(input.tenorMonths).trim() === "") {
++    errors.tenorMonths = "Tenor pembayaran wajib dipilih.";
++  } else if (!Number.isFinite(tenorRaw) || !tenorOptions.includes(tenorRaw)) {
++    errors.tenorMonths = `Tenor harus salah satu dari: ${tenorOptions.join(", ")} bulan.`;
++  }
++
++  // Validasi bunga (opsional)
++  let ratePct = FINANCING_DEFAULT_INTEREST_RATE_PCT;
++  const rateProvided =
++    input.annualInterestRatePct !== undefined && String(input.annualInterestRatePct).trim() !== "";
++  if (rateProvided) {
++    ratePct = parseStrictNumber(input.annualInterestRatePct);
++    if (!Number.isFinite(ratePct) || ratePct < 0 || ratePct > FINANCING_MAX_INTEREST_RATE_PCT) {
++      errors.annualInterestRatePct = `Bunga per tahun harus berupa angka 0 sampai ${FINANCING_MAX_INTEREST_RATE_PCT}%.`;
++    }
++  }
++
++  if (Object.keys(errors).length > 0) {
++    return { ok: false, errors };
++  }
+ 
++  // Subtask 4: perhitungan estimasi cicilan (bunga flat)
++  const tenorMonths = tenorRaw;
++  const tenorYears = tenorMonths / 12;
++  const principal = Math.round(price) - Math.round(downPayment);
++  const interestTotalRaw = principal * (ratePct / 100) * tenorYears;
++  const monthlyInstallmentIdr = Math.ceil((principal + interestTotalRaw) / tenorMonths);
++  const totalLoanPaymentIdr = monthlyInstallmentIdr * tenorMonths;
++  const totalInterestIdr = totalLoanPaymentIdr - principal;
++  const downPaymentIdr = Math.round(downPayment);
++  const vehiclePriceIdr = Math.round(price);
++  const totalPaidIdr = downPaymentIdr + totalLoanPaymentIdr;
++  const downPaymentPercentage = Number(((downPaymentIdr / vehiclePriceIdr) * 100).toFixed(1));
++  const evModelName = input.evModelName?.trim() || undefined;
++
++  return {
++    ok: true,
++    data: {
++      evModelId: input.evModelId ? String(input.evModelId) : undefined,
++      evModelName,
++      vehiclePriceIdr,
++      downPaymentIdr,
++      downPaymentPercentage,
++      loanPrincipalIdr: principal,
++      tenorMonths,
++      tenorYears: Number(tenorYears.toFixed(2)),
++      annualInterestRatePct: Number(ratePct.toFixed(2)),
++      interestMethodLabel: "Bunga flat per tahun",
++      totalInterestIdr,
++      totalLoanPaymentIdr,
++      monthlyInstallmentIdr,
++      initialFundsIdr: downPaymentIdr,
++      totalPaidIdr,
++      assumptionLabel:
++        "Estimasi menggunakan bunga flat dan belum termasuk biaya administrasi, asuransi, pajak, atau biaya lain dari lembaga pembiayaan.",
++      explanation: `Dana awal yang perlu disiapkan ${formatIdr(downPaymentIdr)} (${downPaymentPercentage}% dari harga). Sisa pembiayaan ${formatIdr(principal)} dicicil ${tenorMonths} bulan dengan bunga flat ${Number(ratePct.toFixed(2))}% per tahun, sehingga estimasi cicilan ${formatIdr(monthlyInstallmentIdr)} per bulan.`,
++    },
++  };
++}
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/backendQ/src/data/reference-presets.ts ../merged/backendQ/src/data/reference-presets.ts
+--- a/backendQ/src/data/reference-presets.ts	2026-12-13 09:28:43.000000000 +0000
++++ b/backendQ/src/data/reference-presets.ts	2026-12-13 09:38:23.499574632 +0000
+@@ -314,3 +314,10 @@
+ 
+ 
+ 
++
++// PBI 16: Parameter simulasi pembiayaan pembelian EV
++export const FINANCING_TENOR_OPTIONS_MONTHS = [12, 24, 36, 48, 60] as const;
++export const FINANCING_DEFAULT_INTEREST_RATE_PCT = 7;
++export const FINANCING_MAX_INTEREST_RATE_PCT = 30;
++export const FINANCING_MIN_VEHICLE_PRICE_IDR = 1_000_000;
++export const FINANCING_MAX_VEHICLE_PRICE_IDR = 5_000_000_000;
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/backendQ/src/index.ts ../merged/backendQ/src/index.ts
+--- a/backendQ/src/index.ts	2026-12-13 09:28:43.000000000 +0000
++++ b/backendQ/src/index.ts	2026-12-13 09:38:40.791368321 +0000
+@@ -69,6 +69,7 @@
+       { method: "POST", path: "/api/v1/calculations/ev-energy", desc: "Simulator konsumsi energi EV (PBI 07 / KEL2-62)" },
+       { method: "POST", path: "/api/v1/calculations/comparison", desc: "Komparasi biaya bulanan BBM vs Listrik (PBI 08 / KEL2-72)" },
+       { method: "POST", path: "/api/v1/calculations/battery-degradation", desc: "Estimasi penurunan kapasitas baterai EV (PBI 17 / KEL2-81)" },
++      { method: "POST", path: "/api/v1/calculations/vehicle-financing", desc: "Estimasi dana awal & cicilan pembelian EV (PBI 16 / KEL2-79)" },
+       { method: "POST", path: "/api/v1/facilities/route-eta", desc: "Kalkulasi rute, jarak & durasi ke SPKLU (PBI 12)" },
+       { method: "POST", path: "/api/v1/reports/compile", desc: "Kompilasi data laporan hasil simulasi (PBI 24)" },
+       { method: "POST", path: "/api/v1/reports/pdf", desc: "Unduh laporan hasil simulasi dalam format PDF (PBI 24)" },
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/backendQ/src/routes/calculations.ts ../merged/backendQ/src/routes/calculations.ts
+--- a/backendQ/src/routes/calculations.ts	2026-12-13 09:28:43.000000000 +0000
++++ b/backendQ/src/routes/calculations.ts	2026-12-13 09:38:33.109640827 +0000
+@@ -9,6 +9,7 @@
+   calculateFuelCost,
+   calculateHomeCharging,
+   calculateIceMaintenance,
++  calculateVehicleFinancing,
+ } from "../calculations/sprint1-calculators.js";
+ import { calculateTco } from "../calculations/tco-calculator.js";
+ import { calculatePaybackPeriod } from "../calculations/payback-calculator.js";
+@@ -356,5 +357,45 @@
+   }
+ );
+ 
++// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV (Publik / Guest)
++calculationsRouter.post(
++  "/calculations/vehicle-financing",
++  (req: Request, res: Response) => {
++    const body = { ...(req.body ?? {}) };
+ 
++    // Jika harga tidak diisi manual tetapi unit katalog dipilih, ambil Harga OTR dari katalog aktif
++    if (body.evModelId) {
++      const ev = evModelRepository.getById(String(body.evModelId));
++      if (!ev || !ev.isActive) {
++        res.status(404).json({
++          success: false,
++          error: "Kendaraan EV aktif tidak ditemukan di katalog.",
++          errors: { evModelId: "Kendaraan EV aktif tidak ditemukan di katalog." },
++        });
++        return;
++      }
++      body.evModelName = `${ev.brand} ${ev.modelName}`;
++      if (body.vehiclePriceIdr === undefined || String(body.vehiclePriceIdr).trim() === "") {
++        body.vehiclePriceIdr = ev.otrPriceIdr;
++      }
++    }
+ 
++    const result = calculateVehicleFinancing(body);
++    if (!result.ok || !result.data) {
++      const firstErr =
++        Object.values(result.errors ?? {})[0] || "Parameter simulasi pembayaran tidak valid.";
++      res.status(400).json({
++        success: false,
++        error: firstErr,
++        errors: result.errors,
++      });
++      return;
++    }
++
++    res.json({
++      success: true,
++      data: result.data,
++      timestamp: new Date().toISOString(),
++    });
++  }
++);
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/backendQ/src/tests/pbi16-vehicle-financing.test.ts ../merged/backendQ/src/tests/pbi16-vehicle-financing.test.ts
+--- a/backendQ/src/tests/pbi16-vehicle-financing.test.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/backendQ/src/tests/pbi16-vehicle-financing.test.ts	2026-12-13 09:38:33.122977743 +0000
+@@ -0,0 +1,96 @@
++import { test, describe } from "node:test";
++import assert from "node:assert/strict";
++import { calculateVehicleFinancing } from "../calculations/sprint1-calculators.js";
++import { FINANCING_TENOR_OPTIONS_MONTHS } from "../data/reference-presets.js";
++
++const valid = {
++  vehiclePriceIdr: 300_000_000,
++  downPaymentIdr: 60_000_000,
++  tenorMonths: 36,
++  annualInterestRatePct: 6,
++};
++
++describe("PBI 16: Estimasi Dana Awal & Cicilan Pembelian EV", () => {
++  test("Form input: menerima harga & uang muka angka, string, dan format Rupiah", () => {
++    for (const price of [300000000, "300000000", "300.000.000", "Rp 300.000.000"]) {
++      const res = calculateVehicleFinancing({ ...valid, vehiclePriceIdr: price as any });
++      assert.equal(res.ok, true);
++      assert.equal(res.data?.vehiclePriceIdr, 300_000_000);
++    }
++  });
++
++  test("Tenor: tersedia pilihan 12, 24, 36, 48, 60 bulan dan hanya itu yang diterima", () => {
++    assert.deepEqual([...FINANCING_TENOR_OPTIONS_MONTHS], [12, 24, 36, 48, 60]);
++    for (const t of FINANCING_TENOR_OPTIONS_MONTHS) {
++      assert.equal(calculateVehicleFinancing({ ...valid, tenorMonths: t }).ok, true);
++    }
++    for (const bad of [undefined, "", 0, 6, 30, 72, -12, "abc", "36abc"]) {
++      const res = calculateVehicleFinancing({ ...valid, tenorMonths: bad as any });
++      assert.equal(res.ok, false);
++      assert.ok(res.errors?.tenorMonths);
++    }
++  });
++
++  test("Validasi harga: kosong, huruf, notasi ilmiah, nol, negatif, di bawah minimum, di atas maksimum", () => {
++    for (const bad of [undefined, "", "abc", "1e8", 0, -5, 999_999, 5_000_000_001]) {
++      const res = calculateVehicleFinancing({ ...valid, vehiclePriceIdr: bad as any });
++      assert.equal(res.ok, false, `harga ${String(bad)} harus ditolak`);
++      assert.ok(res.errors?.vehiclePriceIdr);
++    }
++  });
++
++  test("Validasi uang muka: kosong, huruf, negatif, sama dengan atau melebihi harga ditolak; 0 diterima", () => {
++    for (const bad of [undefined, "", "abc", -1, 300_000_000, 350_000_000]) {
++      const res = calculateVehicleFinancing({ ...valid, downPaymentIdr: bad as any });
++      assert.equal(res.ok, false, `uang muka ${String(bad)} harus ditolak`);
++      assert.ok(res.errors?.downPaymentIdr);
++    }
++    const zero = calculateVehicleFinancing({ ...valid, downPaymentIdr: 0 });
++    assert.equal(zero.ok, true);
++    assert.equal(zero.data?.initialFundsIdr, 0);
++    assert.equal(zero.data?.loanPrincipalIdr, 300_000_000);
++  });
++
++  test("Validasi bunga: di luar 0-30% atau bukan angka ditolak; kosong memakai default 7%", () => {
++    for (const bad of [-1, 31, "abc"]) {
++      const res = calculateVehicleFinancing({ ...valid, annualInterestRatePct: bad as any });
++      assert.equal(res.ok, false);
++      assert.ok(res.errors?.annualInterestRatePct);
++    }
++    const def = calculateVehicleFinancing({ ...valid, annualInterestRatePct: undefined });
++    assert.equal(def.data?.annualInterestRatePct, 7);
++  });
++
++  test("Perhitungan cicilan bunga flat: 300 jt, DP 60 jt, 36 bulan, 6%/tahun", () => {
++    const res = calculateVehicleFinancing(valid);
++    assert.equal(res.ok, true);
++    const d = res.data!;
++    // pokok = 240.000.000; bunga = 240jt x 6% x 3 = 43.200.000; total = 283.200.000; /36 = 7.866.666,67 -> 7.866.667
++    assert.equal(d.loanPrincipalIdr, 240_000_000);
++    assert.equal(d.monthlyInstallmentIdr, 7_866_667);
++    assert.equal(d.totalLoanPaymentIdr, 7_866_667 * 36);
++    assert.equal(d.totalInterestIdr, d.totalLoanPaymentIdr - 240_000_000);
++    assert.equal(d.initialFundsIdr, 60_000_000);
++    assert.equal(d.downPaymentPercentage, 20);
++    assert.equal(d.totalPaidIdr, 60_000_000 + d.totalLoanPaymentIdr);
++  });
++
++  test("Bunga 0% menghasilkan cicilan = pokok / tenor tanpa bunga", () => {
++    const res = calculateVehicleFinancing({ ...valid, annualInterestRatePct: 0, tenorMonths: 24 });
++    assert.equal(res.data?.monthlyInstallmentIdr, 10_000_000);
++    assert.equal(res.data?.totalInterestIdr, 0);
++  });
++
++  test("Tenor lebih panjang menurunkan cicilan bulanan tetapi menaikkan total bunga", () => {
++    const short = calculateVehicleFinancing({ ...valid, tenorMonths: 12 }).data!;
++    const long = calculateVehicleFinancing({ ...valid, tenorMonths: 60 }).data!;
++    assert.ok(long.monthlyInstallmentIdr < short.monthlyInstallmentIdr);
++    assert.ok(long.totalInterestIdr > short.totalInterestIdr);
++  });
++
++  test("Uang muka lebih besar menurunkan cicilan", () => {
++    const small = calculateVehicleFinancing({ ...valid, downPaymentIdr: 30_000_000 }).data!;
++    const big = calculateVehicleFinancing({ ...valid, downPaymentIdr: 120_000_000 }).data!;
++    assert.ok(big.monthlyInstallmentIdr < small.monthlyInstallmentIdr);
++  });
++});
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/backendQ/src/types/domain.ts ../merged/backendQ/src/types/domain.ts
+--- a/backendQ/src/types/domain.ts	2026-12-13 09:28:43.000000000 +0000
++++ b/backendQ/src/types/domain.ts	2026-12-13 09:38:23.498599919 +0000
+@@ -946,3 +946,38 @@
+ 
+ 
+ 
++
++// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV
++export type VehicleFinancingTenorMonths = 12 | 24 | 36 | 48 | 60;
++
++export interface VehicleFinancingInput {
++  vehiclePriceIdr: number;
++  downPaymentIdr: number;
++  tenorMonths: number;
++  /** Bunga flat per tahun dalam persen (opsional, default 7%). 0 = cicilan tanpa bunga. */
++  annualInterestRatePct?: number;
++  evModelId?: string;
++  evModelName?: string;
++}
++
++export interface VehicleFinancingResult {
++  evModelId?: string;
++  evModelName?: string;
++  vehiclePriceIdr: number;
++  downPaymentIdr: number;
++  downPaymentPercentage: number;
++  loanPrincipalIdr: number;
++  tenorMonths: number;
++  tenorYears: number;
++  annualInterestRatePct: number;
++  interestMethodLabel: string;
++  totalInterestIdr: number;
++  totalLoanPaymentIdr: number;
++  monthlyInstallmentIdr: number;
++  /** Dana awal yang harus disiapkan di muka (uang muka). */
++  initialFundsIdr: number;
++  /** Total seluruh pengeluaran: uang muka + total cicilan. */
++  totalPaidIdr: number;
++  assumptionLabel: string;
++  explanation: string;
++}
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/frontendQ/app/kalkulator/cicilan-ev/page.tsx ../merged/frontendQ/app/kalkulator/cicilan-ev/page.tsx
+--- a/frontendQ/app/kalkulator/cicilan-ev/page.tsx	1970-01-01 00:00:00.000000000 +0000
++++ b/frontendQ/app/kalkulator/cicilan-ev/page.tsx	2026-12-13 09:38:33.125177311 +0000
+@@ -0,0 +1,455 @@
++"use client";
++
++import React, { useCallback, useEffect, useRef, useState } from "react";
++import { AppShell } from "@/components/AppShell";
++import { apiFetch, ApiHttpError, formatNumberId, formatRupiah } from "@/lib/api";
++
++interface EvCatalogItem {
++  id: string;
++  brand: string;
++  modelName: string;
++  category: "Motor" | "Mobil";
++  otrPriceIdr?: number;
++  isActive: boolean;
++}
++
++interface VehicleFinancingResult {
++  evModelId?: string;
++  evModelName?: string;
++  vehiclePriceIdr: number;
++  downPaymentIdr: number;
++  downPaymentPercentage: number;
++  loanPrincipalIdr: number;
++  tenorMonths: number;
++  tenorYears: number;
++  annualInterestRatePct: number;
++  interestMethodLabel: string;
++  totalInterestIdr: number;
++  totalLoanPaymentIdr: number;
++  monthlyInstallmentIdr: number;
++  initialFundsIdr: number;
++  totalPaidIdr: number;
++  assumptionLabel: string;
++  explanation: string;
++}
++
++// Batas validasi (disamakan dengan backend)
++const TENOR_OPTIONS = [12, 24, 36, 48, 60] as const;
++const MIN_PRICE = 1_000_000;
++const MAX_PRICE = 5_000_000_000;
++const MAX_RATE = 30;
++const DP_QUICK_PERCENTS = [10, 20, 30, 40];
++
++function digitsOnly(value: string): string {
++  return value.replace(/\D/g, "");
++}
++
++function formatThousands(digits: string): string {
++  return digits === "" ? "" : Number(digits).toLocaleString("id-ID");
++}
++
++export default function CicilanEvPage() {
++  const [evModels, setEvModels] = useState<EvCatalogItem[]>([]);
++  const [selectedEvId, setSelectedEvId] = useState<string>("");
++
++  // Subtask 1: input harga kendaraan & uang muka (disimpan sebagai digit mentah)
++  const [priceDigits, setPriceDigits] = useState<string>("");
++  const [dpDigits, setDpDigits] = useState<string>("");
++  // Subtask 2: tenor pembayaran
++  const [tenor, setTenor] = useState<number>(36);
++  const [rateInput, setRateInput] = useState<string>("7");
++
++  const [calculating, setCalculating] = useState<boolean>(false);
++  const [serverError, setServerError] = useState<string | null>(null);
++  const [result, setResult] = useState<VehicleFinancingResult | null>(null);
++  const [touched, setTouched] = useState<boolean>(false);
++  const requestSeqRef = useRef<number>(0);
++
++  // Daftar unit EV aktif dari katalog (opsional, untuk mengisi harga OTR otomatis)
++  useEffect(() => {
++    apiFetch<{ data: EvCatalogItem[] }>("/ev-models?activeOnly=true")
++      .then((res) =>
++        setEvModels(
++          (res.data || []).filter(
++            (m) => m && m.isActive !== false && Number(m.otrPriceIdr) > 0
++          )
++        )
++      )
++      .catch(() => setEvModels([]));
++  }, []);
++
++  const handleSelectEv = (id: string) => {
++    setSelectedEvId(id);
++    setServerError(null);
++    const ev = evModels.find((m) => m.id === id);
++    if (ev && ev.otrPriceIdr) {
++      const price = String(Math.round(ev.otrPriceIdr));
++      setPriceDigits(price);
++      setDpDigits(String(Math.round(ev.otrPriceIdr * 0.2)));
++    }
++  };
++
++  const applyDpPercent = (pct: number) => {
++    const price = Number(priceDigits);
++    if (!price) return;
++    setDpDigits(String(Math.round((price * pct) / 100)));
++    setServerError(null);
++  };
++
++  // Subtask 3: validasi harga, uang muka, tenor, dan bunga
++  const price = priceDigits === "" ? NaN : Number(priceDigits);
++  const dp = dpDigits === "" ? NaN : Number(dpDigits);
++  const rateText = rateInput.trim().replace(",", ".");
++  const rate = rateText === "" ? NaN : Number(rateText);
++
++  const priceError: string | null =
++    priceDigits === ""
++      ? "Harga kendaraan wajib diisi."
++      : price < MIN_PRICE
++      ? `Harga kendaraan minimal ${formatRupiah(MIN_PRICE)}.`
++      : price > MAX_PRICE
++      ? `Harga kendaraan maksimal ${formatRupiah(MAX_PRICE)}.`
++      : null;
++
++  const dpError: string | null =
++    dpDigits === ""
++      ? "Uang muka wajib diisi (isi 0 jika tanpa uang muka)."
++      : !priceError && dp >= price
++      ? "Uang muka harus lebih kecil dari harga kendaraan."
++      : null;
++
++  const tenorError: string | null = (TENOR_OPTIONS as readonly number[]).includes(tenor)
++    ? null
++    : "Tenor pembayaran wajib dipilih.";
++
++  const rateError: string | null =
++    rateText === "" || !/^\d+(\.\d+)?$/.test(rateText) || !Number.isFinite(rate)
++      ? "Bunga per tahun harus berupa angka (contoh: 7 atau 7,5)."
++      : rate > MAX_RATE
++      ? `Bunga per tahun maksimal ${MAX_RATE}%.`
++      : null;
++
++  const validationErrors = [priceError, dpError, tenorError, rateError].filter(
++    (e): e is string => e !== null
++  );
++  const hasClientError = validationErrors.length > 0;
++
++  // Subtask 4: perhitungan dilakukan di backend dan dijalankan ulang saat input berubah
++  const runCalculation = useCallback(async () => {
++    const seq = ++requestSeqRef.current;
++    setCalculating(true);
++    setServerError(null);
++    try {
++      const res = await apiFetch<{ data: VehicleFinancingResult }>(
++        "/calculations/vehicle-financing",
++        {
++          method: "POST",
++          body: JSON.stringify({
++            evModelId: selectedEvId || undefined,
++            vehiclePriceIdr: price,
++            downPaymentIdr: dp,
++            tenorMonths: tenor,
++            annualInterestRatePct: rate,
++          }),
++        }
++      );
++      if (seq === requestSeqRef.current) setResult(res.data);
++    } catch (err) {
++      if (seq === requestSeqRef.current) {
++        setResult(null);
++        setServerError(
++          err instanceof ApiHttpError
++            ? err.message
++            : "Gagal menghitung estimasi cicilan. Periksa koneksi backend."
++        );
++      }
++    } finally {
++      if (seq === requestSeqRef.current) setCalculating(false);
++    }
++  }, [selectedEvId, price, dp, tenor, rate]);
++
++  useEffect(() => {
++    if (hasClientError) {
++      requestSeqRef.current += 1;
++      setResult(null);
++      setCalculating(false);
++      return;
++    }
++    runCalculation();
++  }, [hasClientError, runCalculation]);
++
++  const handleSubmit = (e: React.FormEvent) => {
++    e.preventDefault();
++    setTouched(true);
++    if (!hasClientError) runCalculation();
++  };
++
++  // Pesan error baru tampil setelah pengguna mulai mengisi / menekan hitung
++  const interacted = touched || priceDigits !== "" || dpDigits !== "";
++  const activeError = interacted ? validationErrors[0] || serverError : serverError;
++  const showResults = !hasClientError && !serverError && result !== null;
++
++  const inputCls = (hasError: boolean) =>
++    `h-10 w-full rounded-xl border bg-white px-3 text-xs font-medium text-slate-900 focus:outline-none ${
++      hasError && interacted
++        ? "border-red-300 focus:border-red-500"
++        : "border-slate-200 focus:border-[#2563EB]"
++    }`;
++
++  return (
++    <AppShell>
++      <div className="max-w-[1180px]">
++        <div className="mb-6">
++          <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
++            Simulasi Dana Awal &amp; Cicilan EV
++          </h1>
++          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
++            Perkirakan uang muka dan cicilan bulanan pembelian kendaraan listrik agar Anda tahu beban
++            finansialnya sebelum membeli.
++          </p>
++        </div>
++
++        <div
++          data-testid="assumption-banner"
++          className="mb-6 flex items-start gap-3 rounded-2xl border border-blue-200 bg-[#EEF5FF] px-4 py-3 text-xs text-slate-700"
++        >
++          <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#2563EB] text-[11px] font-bold text-white">
++            i
++          </span>
++          <p className="leading-relaxed">
++            <strong className="text-slate-900">Asumsi:</strong> bunga <strong>flat</strong> per tahun,
++            belum termasuk biaya administrasi, asuransi, dan pajak. Hasil merupakan{" "}
++            <strong>estimasi</strong>; angka resmi mengikuti penawaran lembaga pembiayaan.
++          </p>
++        </div>
++
++        {activeError && (
++          <div
++            data-testid="validation-message"
++            role="alert"
++            className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700"
++          >
++            {activeError}
++          </div>
++        )}
++
++        <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
++          {/* Subtask 1 & 2: Form harga, uang muka, tenor */}
++          <form
++            onSubmit={handleSubmit}
++            noValidate
++            className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
++          >
++            {evModels.length > 0 && (
++              <div className="mb-4">
++                <label htmlFor="ev-model-select" className="mb-1.5 block text-xs font-bold text-slate-800">
++                  Pilih unit dari katalog (opsional)
++                </label>
++                <select
++                  id="ev-model-select"
++                  data-testid="ev-model-select"
++                  value={selectedEvId}
++                  onChange={(e) => handleSelectEv(e.target.value)}
++                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
++                >
++                  <option value="">Isi harga secara manual</option>
++                  {evModels.map((m) => (
++                    <option key={m.id} value={m.id}>
++                      {m.brand} {m.modelName} · {formatRupiah(m.otrPriceIdr)}
++                    </option>
++                  ))}
++                </select>
++              </div>
++            )}
++
++            <div className="mb-4">
++              <label htmlFor="vehicle-price" className="mb-1.5 block text-xs font-bold text-slate-800">
++                1. Harga kendaraan (Rp)
++              </label>
++              <input
++                id="vehicle-price"
++                data-testid="vehicle-price-input"
++                type="text"
++                inputMode="numeric"
++                autoComplete="off"
++                placeholder="contoh: 300.000.000"
++                value={formatThousands(priceDigits)}
++                onChange={(e) => {
++                  setPriceDigits(digitsOnly(e.target.value));
++                  setServerError(null);
++                }}
++                className={inputCls(priceError !== null)}
++              />
++            </div>
++
++            <div className="mb-4">
++              <label htmlFor="down-payment" className="mb-1.5 block text-xs font-bold text-slate-800">
++                2. Uang muka / DP (Rp)
++              </label>
++              <input
++                id="down-payment"
++                data-testid="down-payment-input"
++                type="text"
++                inputMode="numeric"
++                autoComplete="off"
++                placeholder="contoh: 60.000.000"
++                value={formatThousands(dpDigits)}
++                onChange={(e) => {
++                  setDpDigits(digitsOnly(e.target.value));
++                  setServerError(null);
++                }}
++                className={inputCls(dpError !== null)}
++              />
++              <div className="mt-2 flex flex-wrap gap-2">
++                {DP_QUICK_PERCENTS.map((pct) => (
++                  <button
++                    key={pct}
++                    type="button"
++                    data-testid={`dp-percent-${pct}`}
++                    disabled={!priceDigits}
++                    onClick={() => applyDpPercent(pct)}
++                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB] disabled:cursor-not-allowed disabled:opacity-40"
++                  >
++                    {pct}%
++                  </button>
++                ))}
++              </div>
++            </div>
++
++            <div className="mb-4">
++              <span className="mb-1.5 block text-xs font-bold text-slate-800">3. Tenor pembayaran</span>
++              <div role="radiogroup" aria-label="Tenor pembayaran" className="grid grid-cols-5 gap-2">
++                {TENOR_OPTIONS.map((t) => (
++                  <button
++                    key={t}
++                    type="button"
++                    role="radio"
++                    aria-checked={tenor === t}
++                    data-testid={`tenor-${t}`}
++                    onClick={() => {
++                      setTenor(t);
++                      setServerError(null);
++                    }}
++                    className={`rounded-xl border px-1 py-2 text-center text-xs font-bold transition ${
++                      tenor === t
++                        ? "border-[#2563EB] bg-[#2563EB] text-white"
++                        : "border-slate-200 bg-white text-slate-700 hover:border-[#2563EB]"
++                    }`}
++                  >
++                    {t}
++                    <span className="block text-[10px] font-medium opacity-80">bulan</span>
++                  </button>
++                ))}
++              </div>
++            </div>
++
++            <div className="mb-5">
++              <label htmlFor="interest-rate" className="mb-1.5 block text-xs font-bold text-slate-800">
++                4. Bunga flat per tahun (%)
++              </label>
++              <input
++                id="interest-rate"
++                data-testid="interest-rate-input"
++                type="text"
++                inputMode="decimal"
++                autoComplete="off"
++                value={rateInput}
++                onChange={(e) => {
++                  setRateInput(e.target.value);
++                  setServerError(null);
++                }}
++                className={inputCls(rateError !== null)}
++              />
++              <p className="mt-1 text-[11px] text-slate-500">Isi 0 untuk cicilan tanpa bunga.</p>
++            </div>
++
++            <button
++              type="submit"
++              data-testid="calculate-button"
++              disabled={calculating}
++              className="h-10 w-full rounded-xl bg-[#2563EB] text-xs font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
++            >
++              {calculating ? "Menghitung..." : "Hitung Estimasi"}
++            </button>
++          </form>
++
++          {/* Subtask 5: tampilan hasil */}
++          <div>
++            {!showResults ? (
++              <div
++                data-testid="result-placeholder"
++                className="grid min-h-[280px] place-items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500"
++              >
++                {calculating
++                  ? "Menghitung estimasi..."
++                  : "Isi harga kendaraan, uang muka, dan pilih tenor untuk melihat estimasi dana awal dan cicilan bulanan."}
++              </div>
++            ) : (
++              <div data-testid="result-panel" className="space-y-4">
++                {result.evModelName && (
++                  <p className="text-xs font-semibold text-slate-600">
++                    Unit: <span className="text-slate-900">{result.evModelName}</span>
++                  </p>
++                )}
++
++                <div className="grid gap-4 sm:grid-cols-2">
++                  <div className="rounded-2xl border border-blue-200 bg-[#EEF5FF] p-5">
++                    <p className="text-xs font-semibold text-slate-600">Dana awal (uang muka)</p>
++                    <p data-testid="result-initial-funds" className="num mt-1 text-2xl font-extrabold text-slate-900">
++                      {formatRupiah(result.initialFundsIdr)}
++                    </p>
++                    <p className="mt-1 text-[11px] text-slate-500">
++                      {formatNumberId(result.downPaymentPercentage, 1)}% dari harga kendaraan
++                    </p>
++                  </div>
++                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
++                    <p className="text-xs font-semibold text-slate-600">Estimasi cicilan per bulan</p>
++                    <p data-testid="result-monthly" className="num mt-1 text-2xl font-extrabold text-slate-900">
++                      {formatRupiah(result.monthlyInstallmentIdr)}
++                    </p>
++                    <p className="mt-1 text-[11px] text-slate-500">selama {result.tenorMonths} bulan</p>
++                  </div>
++                </div>
++
++                <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs">
++                  <h2 className="mb-3 text-sm font-bold text-slate-900">Rincian pembayaran</h2>
++                  <dl className="divide-y divide-slate-100">
++                    {[
++                      ["Harga kendaraan", result.vehiclePriceIdr, "result-price"],
++                      ["Uang muka", result.downPaymentIdr, "result-dp"],
++                      ["Pokok pembiayaan", result.loanPrincipalIdr, "result-principal"],
++                      [
++                        `Total bunga (${formatNumberId(result.annualInterestRatePct, 2)}% flat/tahun)`,
++                        result.totalInterestIdr,
++                        "result-interest",
++                      ],
++                      ["Total cicilan", result.totalLoanPaymentIdr, "result-total-loan"],
++                    ].map(([label, value, testId]) => (
++                      <div key={String(testId)} className="flex items-center justify-between py-2">
++                        <dt className="text-slate-500">{label}</dt>
++                        <dd data-testid={String(testId)} className="num font-bold text-slate-900">
++                          {formatRupiah(Number(value))}
++                        </dd>
++                      </div>
++                    ))}
++                    <div className="flex items-center justify-between py-2">
++                      <dt className="font-bold text-slate-900">Total seluruh pengeluaran</dt>
++                      <dd data-testid="result-total-paid" className="num font-extrabold text-[#2563EB]">
++                        {formatRupiah(result.totalPaidIdr)}
++                      </dd>
++                    </div>
++                  </dl>
++                </div>
++
++                <p data-testid="result-explanation" className="text-xs leading-relaxed text-slate-600">
++                  {result.explanation}
++                </p>
++                <p className="text-[11px] leading-relaxed text-slate-500">{result.assumptionLabel}</p>
++              </div>
++            )}
++          </div>
++        </div>
++      </div>
++    </AppShell>
++  );
++}
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/frontendQ/components/AppShell.tsx ../merged/frontendQ/components/AppShell.tsx
+--- a/frontendQ/components/AppShell.tsx	2026-12-13 09:28:43.000000000 +0000
++++ b/frontendQ/components/AppShell.tsx	2026-12-13 09:38:40.791563340 +0000
+@@ -88,6 +88,16 @@
+       ),
+     },
+     {
++      label: "Cicilan EV",
++      href: "/kalkulator/cicilan-ev",
++      icon: (
++        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
++          <rect x="2" y="5" width="20" height="14" rx="2" />
++          <line x1="2" y1="10" x2="22" y2="10" />
++        </svg>
++      ),
++    },
++    {
+       label: "Katalog EV",
+       href: "/katalog",
+       icon: (
+diff -ruN '--exclude=node_modules' SI2405-KEL2-main/frontendQ/components/Navbar.tsx ../merged/frontendQ/components/Navbar.tsx
+--- a/frontendQ/components/Navbar.tsx	2026-12-13 09:28:43.000000000 +0000
++++ b/frontendQ/components/Navbar.tsx	2026-12-13 09:38:40.791488622 +0000
+@@ -27,6 +27,7 @@
+     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
+     { label: "TCO", href: "/kalkulator/tco" },
+     { label: "Balik Modal", href: "/kalkulator/balik-modal" },
++    { label: "Cicilan EV", href: "/kalkulator/cicilan-ev" },
+     { label: "Katalog EV", href: "/katalog" },
+     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+     { label: "Konsultasi", href: "/konsultasi" },

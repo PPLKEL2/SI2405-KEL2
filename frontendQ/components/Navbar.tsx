@@ -32,6 +32,7 @@ export function Navbar() {
     { label: "Rencana EV", href: "/rencana-ev" },
     { label: "TCO", href: "/kalkulator/tco" },
     { label: "Balik Modal", href: "/kalkulator/balik-modal" },
+    { label: "Cicilan EV", href: "/kalkulator/cicilan-ev" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
     { label: "Konsultasi", href: "/konsultasi" },

@@ -9,6 +9,7 @@ import {
   calculateFuelCost,
   calculateHomeCharging,
   calculateIceMaintenance,
+  calculateVehicleFinancing,
 } from "../calculations/sprint1-calculators.js";
 import { calculateTco } from "../calculations/tco-calculator.js";
 import { calculatePaybackPeriod } from "../calculations/payback-calculator.js";
@@ -356,5 +357,45 @@ calculationsRouter.post(
   }
 );
 
+// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV (Publik / Guest)
+calculationsRouter.post(
+  "/calculations/vehicle-financing",
+  (req: Request, res: Response) => {
+    const body = { ...(req.body ?? {}) };
 
+    // Jika harga tidak diisi manual tetapi unit katalog dipilih, ambil Harga OTR dari katalog aktif
+    if (body.evModelId) {
+      const ev = evModelRepository.getById(String(body.evModelId));
+      if (!ev || !ev.isActive) {
+        res.status(404).json({
+          success: false,
+          error: "Kendaraan EV aktif tidak ditemukan di katalog.",
+          errors: { evModelId: "Kendaraan EV aktif tidak ditemukan di katalog." },
+        });
+        return;
+      }
+      body.evModelName = `${ev.brand} ${ev.modelName}`;
+      if (body.vehiclePriceIdr === undefined || String(body.vehiclePriceIdr).trim() === "") {
+        body.vehiclePriceIdr = ev.otrPriceIdr;
+      }
+    }
 
+    const result = calculateVehicleFinancing(body);
+    if (!result.ok || !result.data) {
+      const firstErr =
+        Object.values(result.errors ?? {})[0] || "Parameter simulasi pembayaran tidak valid.";
+      res.status(400).json({
+        success: false,
+        error: firstErr,
+        errors: result.errors,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: result.data,
+      timestamp: new Date().toISOString(),
+    });
+  }
+);
