@@ -166,6 +166,7 @@ export interface EvFacility {
   contact: string;
   powerSpec: string;
   operator: string;
+  ownerMitraId?: string;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -207,6 +208,37 @@ export interface FacilityServiceTariffInput {
   priceIdr: number | string;
   validFrom: string;
   validUntil?: string | null;
+}
+
+// PBI 25 (KEL2-208): Manajemen Status Operasional Fasilitas EV
+export type FacilityOperationalStatusValue =
+  | "Beroperasi"
+  | "Tutup Sementara"
+  | "Dalam Perbaikan";
+
+export interface FacilityOperationalStatus {
+  id: number;
+  facilityId: number;
+  status: FacilityOperationalStatusValue;
+  notes: string | null;
+  updatedBy: string;
+  updatedByName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicFacilityOperationalStatus {
+  id: number;
+  facilityId: number;
+  status: FacilityOperationalStatusValue;
+  notes: string | null;
+  updatedAt: string;
+}
+
+export interface FacilityOperationalStatusInput {
+  facilityId?: number | string;
+  status: FacilityOperationalStatusValue | string;
+  notes?: string | null;
 }
 
 // PBI 07: Simulator Konsumsi Energi EV
