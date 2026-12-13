@@ -8,6 +8,7 @@ import { facilitiesRouter } from "./routes/facilities.js";
 import { facilityOperationalStatusRouter } from "./routes/facility-operational-status.js";
 import { adminRegulationRouter } from "./routes/admin-regulation.js";
 import { reportsRouter } from "./routes/reports.js";
+import { homeChargersRouter } from "./routes/home-chargers.js";
 
 export const app = express();
 
@@ -46,8 +47,6 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-app.use(express.json({ limit: "1mb" }));
-
 // Root welcome & API explorer (menampilkan katalog API saat membuka localhost:4000)
 const handleRootExplorer = (req: Request, res: Response) => {
   const acceptsHtml = req.headers.accept?.includes("text/html");
@@ -61,15 +60,21 @@ const handleRootExplorer = (req: Request, res: Response) => {
       { method: "GET", path: "/api/v1/health", desc: "Status kesehatan server backend" },
       { method: "GET", path: "/api/v1/reference/bootstrap", desc: "Data referensi kendaraan, tarif, insentif & fasilitas" },
       { method: "GET", path: "/api/v1/ev-models", desc: "Katalog & filter kendaraan listrik (PBI 04)" },
+      { method: "GET", path: "/api/v1/home-chargers", desc: "Katalog produk home charger aktif untuk PBI 19 (PBI 27)" },
       { method: "GET", path: "/api/v1/facilities", desc: "Daftar titik lokasi SPKLU, SPBKLU, dan Showroom (PBI 05 & 11)" },
     ],
     calculatorEndpoints: [
       { method: "POST", path: "/api/v1/calculations/fuel-cost", desc: "Kalkulator biaya BBM (PBI 01)" },
       { method: "POST", path: "/api/v1/calculations/ice-maintenance", desc: "Kalkulator perawatan konvensional (PBI 02)" },
-      { method: "POST", path: "/api/v1/calculations/ev-energy", desc: "Simulator konsumsi energi EV (PBI 07 / KEL2-62)" },
-      { method: "POST", path: "/api/v1/calculations/comparison", desc: "Komparasi biaya bulanan BBM vs Listrik (PBI 08 / KEL2-72)" },
-      { method: "POST", path: "/api/v1/calculations/battery-degradation", desc: "Estimasi penurunan kapasitas baterai EV (PBI 17 / KEL2-81)" },
-      { method: "POST", path: "/api/v1/facilities/route-eta", desc: "Kalkulasi rute, jarak & durasi ke SPKLU (PBI 12)" },
+      { method: "POST", path: "/api/v1/calculations/ev-energy", desc: "Simulator konsumsi energi EV (PBI 07)" },
+      { method: "POST", path: "/api/v1/calculations/comparison", desc: "Komparasi biaya bulanan BBM vs Listrik (PBI 08)" },
+      { method: "POST", path: "/api/v1/calculations/battery-degradation", desc: "Estimasi penurunan kapasitas baterai EV (PBI 17)" },
+      { method: "POST", path: "/api/v1/calculations/battery-replacement", desc: "Estimasi biaya penggantian baterai EV (PBI 18)" },
+      { method: "POST", path: "/api/v1/calculations/home-charging", desc: "Simulator kelayakan & waktu charging rumah (PBI 19)" },
+      { method: "POST", path: "/api/v1/calculations/battery-feasibility", desc: "Kalkulator kecukupan kapasitas baterai & jarak tempuh EV (PBI 20)" },
+      { method: "POST", path: "/api/v1/calculations/tco", desc: "Perbandingan Total Biaya Kepemilikan (TCO) Multi-Tahun (PBI 21)" },
+      { method: "POST", path: "/api/v1/calculations/payback", desc: "Analisis waktu balik modal (Payback Period) EV (PBI 22)" },
+      { method: "POST", path: "/api/v1/facilities/route", desc: "Kalkulasi rute, jarak & durasi ke SPKLU (PBI 12)" },
       { method: "POST", path: "/api/v1/reports/compile", desc: "Kompilasi data laporan hasil simulasi (PBI 24)" },
       { method: "POST", path: "/api/v1/reports/pdf", desc: "Unduh laporan hasil simulasi dalam format PDF (PBI 24)" },
     ],
@@ -81,13 +86,14 @@ const handleRootExplorer = (req: Request, res: Response) => {
     mitraEndpoints: [
       { method: "GET", path: "/api/v1/mitra/dashboard-summary", desc: "Ringkasan statistik Dashboard Mitra (Figma Frame 22)" },
       { method: "POST/PUT/DELETE", path: "/api/v1/ev-models", desc: "Manajemen katalog EV mitra (PBI 03)" },
+      { method: "GET/POST/PUT/PATCH/DELETE", path: "/api/v1/mitra/home-chargers", desc: "Manajemen katalog home charger milik mitra (PBI 27)" },
       { method: "POST/PUT/DELETE", path: "/api/v1/facilities", desc: "Manajemen fasilitas mitra (PBI 05)" },
       { method: "GET/POST/PUT/DELETE", path: "/api/v1/facility-operational-statuses", desc: "Manajemen status operasional fasilitas mitra (PBI 25)" },
       { method: "POST/PUT/DELETE", path: "/api/v1/facilities/:id/services", desc: "Manajemen tarif layanan fasilitas (PBI 06)" },
     ],
     adminEndpoints: [
-      { method: "GET/PUT", path: "/api/v1/admin/tariffs", desc: "Manajemen tarif energi resmi BBM & Listrik (PBI 09)" },
-      { method: "GET/POST/PUT", path: "/api/v1/admin/incentives", desc: "Manajemen kebijakan insentif pajak EV (PBI 10)" },
+      { method: "GET/POST/PUT", path: "/api/v1/admin/energy-tariffs", desc: "Manajemen tarif energi resmi BBM & Listrik (PBI 09)" },
+      { method: "GET/POST/PUT/DELETE", path: "/api/v1/admin/ev-incentives", desc: "Manajemen kebijakan insentif pajak EV (PBI 10)" },
     ],
   };
 
@@ -238,6 +244,7 @@ app.use("/api/v1", facilitiesRouter);
 app.use("/api/v1", facilityOperationalStatusRouter);
 app.use("/api/v1", adminRegulationRouter);
 app.use("/api/v1", reportsRouter);
+app.use("/api/v1", homeChargersRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (

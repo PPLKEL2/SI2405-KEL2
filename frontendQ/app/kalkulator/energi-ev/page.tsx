@@ -109,33 +109,13 @@ export default function EvEnergySimulatorPage() {
             setConsumptionKwh100km(String(apiList[0].consumptionKwh100km));
           }
         }
-        const pln = (res.data.energyTariffs || []).find(
-          (t: any) => t.code === "PLN_R1_1300_2200VA"
-        );
-        if (apiList.length > 0) {
-          setEvModels(apiList);
-          const hasAlva = apiList.some((m) => m.id === "ev-alva-one");
-          if (!hasAlva) {
-            setSelectedEvId(apiList[0].id);
-            setConsumptionKwh100km(String(apiList[0].consumptionKwh100km));
-          }
-        }
         const allTariffs = res.data.energyTariffs || [];
-        const plnList = allTariffs.filter((t: any) => t.category === "PLN_HOME");
-        const spkluList = allTariffs.filter((t: any) => t.category === "SPKLU");
-        setPlnHomeTariffs(plnList);
-        setSpkluTariffs(spkluList);
-
-        const pln = plnList.find((t: any) => t.code === "PLN_R1_1300_2200VA") || plnList[0];
-        const spklu = spkluList[0];
-        if (pln) {
-          setSelectedPlnCode(pln.code);
-          setHomeTariffPerKwh(String(pln.pricePerUnit));
-        }
-        if (spklu) {
-          setSelectedSpkluCode(spklu.code);
-          setSpkluTariffPerKwh(String(spklu.pricePerUnit));
-        }
+        const pln =
+          allTariffs.find((t: any) => t.code === "PLN_R1_1300_2200VA") ||
+          allTariffs.find((t: any) => t.category === "PLN_HOME");
+        const spklu = allTariffs.find((t: any) => t.category === "SPKLU");
+        if (pln) setHomeTariffPerKwh(String(pln.pricePerUnit));
+        if (spklu) setSpkluTariffPerKwh(String(spklu.pricePerUnit));
       })
       .catch(() => {});
   }, []);

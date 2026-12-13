@@ -23,6 +23,7 @@ import { energyTariffRepository } from "../storage/energy-tariff-repository.js";
 import { evIncentiveRepository } from "../storage/ev-incentive-repository.js";
 import { evModelRepository } from "../storage/ev-model-repository.js";
 import { facilityRepository } from "../storage/facility-repository.js";
+import { homeChargerRepository } from "../storage/home-charger-repository.js";
 
 export const calculationsRouter = Router();
 
@@ -43,6 +44,7 @@ calculationsRouter.get(
     const activeIncentives = evIncentiveRepository.getActivePolicies();
     const activeEvModels = evModelRepository.list({ activeOnly: true });
     const activeFacilities = facilityRepository.listFacilities({ activeOnly: true });
+    const activeHomeChargers = homeChargerRepository.listActive();
 
     res.json({
       success: true,
@@ -56,6 +58,7 @@ calculationsRouter.get(
         evIncentives: activeIncentives,
         evModels: activeEvModels,
         facilities: activeFacilities,
+        homeChargers: activeHomeChargers,
       },
       timestamp: new Date().toISOString(),
     });
@@ -355,6 +358,49 @@ calculationsRouter.post(
     });
   }
 );
+
+// PBI 21: Perbandingan Total Biaya Kepemilikan (TCO) Multi-Tahun
+calculationsRouter.post("/calculations/tco", (req: Request, res: Response) => {
+  const result = calculateTco(req.body ?? {});
+  if (!result.ok || !result.data) {
+    const firstErr =
+      Object.values(result.errors ?? {})[0] || "Parameter perhitungan TCO tidak valid.";
+    res.status(400).json({
+      success: false,
+      error: firstErr,
+      errors: result.errors,
+    });
+    return;
+  }
+
+  res.json({
+    success: true,
+    data: result.data,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// PBI 22: Analisis Waktu Balik Modal (Payback Period / BEP) EV
+calculationsRouter.post("/calculations/payback", (req: Request, res: Response) => {
+  const result = calculatePaybackPeriod(req.body ?? {});
+  if (!result.ok || !result.data) {
+    const firstErr =
+      Object.values(result.errors ?? {})[0] ||
+      "Parameter perhitungan waktu balik modal tidak valid.";
+    res.status(400).json({
+      success: false,
+      error: firstErr,
+      errors: result.errors,
+    });
+    return;
+  }
+
+  res.json({
+    success: true,
+    data: result.data,
+    timestamp: new Date().toISOString(),
+  });
+});
 
 
 
