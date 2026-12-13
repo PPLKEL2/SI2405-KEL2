@@ -1,24 +1,5 @@
 [
   {
-    "id": "ev-rahmat-jjk-mxc0vevi",
-    "brand": "rahmat",
-    "modelName": "jjk",
-    "category": "Motor",
-    "otrPriceIdr": 10000000,
-    "batteryKwh": 1.01,
-    "consumptionKwh100km": 1.12,
-    "wltpRangeKm": 30,
-    "motorPowerKw": 1.01,
-    "chargerType": "CCS2 (AC/DC)",
-    "acChargerKw": 0.8,
-    "dcChargerKw": 0,
-    "warrantyLabel": "Garansi Baterai 8 Tahun / 160.000 km",
-    "serviceCostPerKmIdr": 95,
-    "isActive": true,
-    "createdAt": "2026-12-06T15:54:46.926Z",
-    "updatedAt": "2026-12-06T15:54:46.926Z"
-  },
-  {
     "id": "ev-polytron-fox-r",
     "brand": "Polytron",
     "modelName": "Fox-R",

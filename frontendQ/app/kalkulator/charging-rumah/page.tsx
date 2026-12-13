@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface EvModel {
   id: string;
@@ -366,6 +367,87 @@ export default function HomeChargingFeasibilityPage() {
   const matchedPresetVa = PLN_POWER_PRESETS.some((p) => p.va === homePowerVa)
     ? String(homePowerVa)
     : "custom";
+
+  useEffect(() => {
+    if (validationError) return;
+    const status = isOverloaded
+      ? "TIDAK_CUKUP"
+      : isWarningZone
+      ? "CUKUP_BERISIKO"
+      : "CUKUP";
+    const statusLabel = isOverloaded
+      ? "Tidak Cukup — Daya Rumah Tidak Memadai"
+      : isWarningZone
+      ? "Cukup — Waspada Potensi Overload"
+      : "Cukup — Layak untuk Charging di Rumah";
+    const timer = setTimeout(() => {
+      saveSimulationSnapshot({
+        module: "home_charging",
+        scenarioName: `Charging Rumah ${homePowerVa.toLocaleString("id-ID")} VA (${selectedModel ? `${selectedModel.brand} ${selectedModel.modelName}` : `${chargerPowerKw} kW`})`,
+        vehicleSummary: selectedModel
+          ? {
+              evName: `${selectedModel.brand} ${selectedModel.modelName}`,
+              category: selectedModel.category === "Mobil" ? "Mobil" : "Motor",
+            }
+          : undefined,
+        inputs: {
+          homePowerVa,
+          chargerPowerKw,
+          energyNeededKwh,
+          householdLoadWatt,
+          evModelId: selectedModel?.id,
+        },
+        result: {
+          homePowerVa,
+          homePowerKw: Number((homePowerVa / 1000).toFixed(2)),
+          safeLimitWatt,
+          chargerPowerKw: Number(chargerPowerKw.toFixed(3)),
+          chargerPowerWatt,
+          householdLoadWatt,
+          totalLoadWatt,
+          remainingPowerWatt,
+          deficitWatt,
+          utilizationPercentage: Number(utilizationPct.toFixed(1)),
+          energyNeededKwh: Number(energyNeededKwh.toFixed(2)),
+          estimatedHours: Number(rawHours.toFixed(2)),
+          estimatedMinutesTotal: totalMinutes,
+          durationFormatted,
+          isSufficient: !isOverloaded,
+          hasOverloadRisk,
+          isOverloaded,
+          status,
+          statusLabel,
+          overloadWarning: hasOverloadRisk
+            ? `Utilisasi daya mencapai ${utilizationPct.toFixed(1)}% dari kapasitas ${homePowerVa.toLocaleString("id-ID")} VA.`
+            : null,
+          recommendedPlnVa,
+          estimatedChargingCostIdr: estimatedSessionCostIdr,
+        },
+      });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [
+    validationError,
+    homePowerVa,
+    chargerPowerKw,
+    chargerPowerWatt,
+    energyNeededKwh,
+    householdLoadWatt,
+    totalLoadWatt,
+    safeLimitWatt,
+    remainingPowerWatt,
+    deficitWatt,
+    utilizationPct,
+    rawHours,
+    totalMinutes,
+    durationFormatted,
+    isOverloaded,
+    isWarningZone,
+    hasOverloadRisk,
+    recommendedPlnVa,
+    estimatedSessionCostIdr,
+    selectedModel,
+  ]);
 
   return (
     <AppShell>

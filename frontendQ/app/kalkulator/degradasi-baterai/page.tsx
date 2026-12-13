@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatNumberId } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface EvModelOption {
   id: string;
@@ -413,6 +414,13 @@ export default function BatteryDegradationCalculatorPage() {
         }
       );
       setResult(res.data);
+      saveSimulationSnapshot({
+        module: "battery_degradation",
+        scenarioName: `Degradasi Baterai ${res.data.evModelName || `${res.data.initialCapacityKwh} kWh`} (${res.data.projectionYears} tahun)`,
+        vehicleSummary: res.data.evModelName ? { evName: res.data.evModelName } : undefined,
+        inputs: payload,
+        result: res.data as unknown as Record<string, unknown>,
+      });
     } catch (err) {
       if (err instanceof ApiHttpError) {
         setErrorMsg(err.message);

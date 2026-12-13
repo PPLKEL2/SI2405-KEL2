@@ -1,0 +1,72 @@
+[
+  {
+    "id": 1,
+    "facilityId": 1,
+    "status": "Beroperasi",
+    "notes": "Seluruh konektor DC Ultra Fast 200 kW dan AC 22 kW aktif normal.",
+    "updatedBy": "usr-mitra-01",
+    "updatedByName": "Admin Mitra Ekosistem EV",
+    "createdAt": "2026-12-10T02:00:00.000Z",
+    "updatedAt": "2026-12-10T02:00:00.000Z"
+  },
+  {
+    "id": 2,
+    "facilityId": 2,
+    "status": "Beroperasi",
+    "notes": "Pemeliharaan berkala modul DC Fast 60 kW hingga pukul 18.00 WIB.",
+    "updatedBy": "usr-mitra-01",
+    "updatedByName": "Admin Mitra Ekosistem EV",
+    "createdAt": "2026-12-11T04:30:00.000Z",
+    "updatedAt": "2026-12-13T09:13:01.035Z"
+  },
+  {
+    "id": 3,
+    "facilityId": 5,
+    "status": "Tutup Sementara",
+    "notes": "Penyesuaian jaringan listrik gedung sementara.",
+    "updatedBy": "usr-mitra-02",
+    "updatedByName": "Admin Mitra Energi Regional",
+    "createdAt": "2026-12-11T06:15:00.000Z",
+    "updatedAt": "2026-12-11T06:15:00.000Z"
+  },
+  {
+    "id": 4,
+    "facilityId": 6,
+    "status": "Beroperasi",
+    "notes": null,
+    "updatedBy": "usr-mitra-02",
+    "updatedByName": "Admin Mitra Energi Regional",
+    "createdAt": "2026-12-12T01:00:00.000Z",
+    "updatedAt": "2026-12-12T01:00:00.000Z"
+  },
+  {
+    "id": 5,
+    "facilityId": 4,
+    "status": "Beroperasi",
+    "notes": null,
+    "updatedBy": "usr-mitra-01",
+    "updatedByName": "Admin Mitra Ekosistem EV",
+    "createdAt": "2026-12-13T09:09:34.449Z",
+    "updatedAt": "2026-12-13T09:10:41.478Z"
+  },
+  {
+    "id": 6,
+    "facilityId": 3,
+    "status": "Beroperasi",
+    "notes": null,
+    "updatedBy": "usr-mitra-01",
+    "updatedByName": "Admin Mitra Ekosistem EV",
+    "createdAt": "2026-12-13T09:10:08.389Z",
+    "updatedAt": "2026-12-13T09:10:08.389Z"
+  },
+  {
+    "id": 7,
+    "facilityId": 7,
+    "status": "Beroperasi",
+    "notes": null,
+    "updatedBy": "usr-mitra-01",
+    "updatedByName": "Admin Mitra Ekosistem EV",
+    "createdAt": "2026-12-13T09:12:40.222Z",
+    "updatedAt": "2026-12-13T09:12:40.222Z"
+  }
+]

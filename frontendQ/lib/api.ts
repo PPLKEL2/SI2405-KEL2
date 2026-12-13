@@ -77,7 +77,11 @@ export async function apiFetch<T = any>(
 export function formatRupiah(value: number | null | undefined): string {
   const n = Number(value ?? 0);
   if (!Number.isFinite(n)) return "Rp 0";
-  return `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+  const rounded = Math.round(n);
+  if (rounded < 0) {
+    return `-Rp ${Math.abs(rounded).toLocaleString("id-ID")}`;
+  }
+  return `Rp ${rounded.toLocaleString("id-ID")}`;
 }
 
 export function formatNumberId(

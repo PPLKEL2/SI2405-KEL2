@@ -4,15 +4,15 @@
     "code": "PLN_R1_900VA",
     "name": "PLN R-1/TR 900 VA (RTM)",
     "category": "PLN_HOME",
-    "pricePerUnit": 1352,
+    "pricePerUnit": 1450,
     "unit": "Rp/kWh",
     "validFrom": "2024-01-01",
     "validTo": null,
-    "isActive": true,
+    "isActive": false,
     "notes": "Tarif rumah tangga mampu 900 VA",
     "sourceLabel": "Penetapan Tarif Tenaga Listrik PLN",
-    "updatedAt": "2026-01-01T00:00:00.000Z",
-    "updatedBy": "Superadmin"
+    "updatedAt": "2026-11-15T12:33:56.523Z",
+    "updatedBy": "Superadmin Regulasi Energi"
   },
   {
     "id": "tariff-pln-r1-1300-2200",
@@ -23,11 +23,11 @@
     "unit": "Rp/kWh",
     "validFrom": "2024-01-01",
     "validTo": null,
-    "isActive": true,
+    "isActive": false,
     "notes": "Tarif dasar rumah tangga 1.300 VA & 2.200 VA",
     "sourceLabel": "Penetapan Tarif Tenaga Listrik PLN",
-    "updatedAt": "2026-01-01T00:00:00.000Z",
-    "updatedBy": "Superadmin"
+    "updatedAt": "2026-11-15T12:45:23.109Z",
+    "updatedBy": "Superadmin Regulasi Energi"
   },
   {
     "id": "tariff-pln-r2-3500-5500",
@@ -38,11 +38,11 @@
     "unit": "Rp/kWh",
     "validFrom": "2024-01-01",
     "validTo": null,
-    "isActive": true,
+    "isActive": false,
     "notes": "Tarif rumah tangga menengah R-2",
     "sourceLabel": "Penetapan Tarif Tenaga Listrik PLN",
-    "updatedAt": "2026-01-01T00:00:00.000Z",
-    "updatedBy": "Superadmin"
+    "updatedAt": "2026-11-15T12:45:24.780Z",
+    "updatedBy": "Superadmin Regulasi Energi"
   },
   {
     "id": "tariff-spklu-reguler",
@@ -53,11 +53,11 @@
     "unit": "Rp/kWh",
     "validFrom": "2024-01-01",
     "validTo": null,
-    "isActive": true,
+    "isActive": false,
     "notes": "Batas tarif acuan pengisian daya SPKLU publik",
     "sourceLabel": "Permen ESDM No. 1 Tahun 2023",
-    "updatedAt": "2026-01-01T00:00:00.000Z",
-    "updatedBy": "Superadmin"
+    "updatedAt": "2026-11-15T12:45:25.755Z",
+    "updatedBy": "Superadmin Regulasi Energi"
   },
   {
     "id": "tariff-bbm-pertalite",
@@ -68,11 +68,11 @@
     "unit": "Rp/liter",
     "validFrom": "2024-01-01",
     "validTo": null,
-    "isActive": true,
+    "isActive": false,
     "notes": "BBM Penugasan RON 90",
     "sourceLabel": "Pertamina Patra Niaga",
-    "updatedAt": "2026-01-01T00:00:00.000Z",
-    "updatedBy": "Superadmin"
+    "updatedAt": "2026-11-15T12:45:26.680Z",
+    "updatedBy": "Superadmin Regulasi Energi"
   },
   {
     "id": "tariff-bbm-pertamax",
@@ -83,11 +83,11 @@
     "unit": "Rp/liter",
     "validFrom": "2024-01-01",
     "validTo": null,
-    "isActive": true,
+    "isActive": false,
     "notes": "BBM Umum Non-Subsidi RON 92",
     "sourceLabel": "Pertamina Patra Niaga",
-    "updatedAt": "2026-01-01T00:00:00.000Z",
-    "updatedBy": "Superadmin"
+    "updatedAt": "2026-11-15T12:45:32.538Z",
+    "updatedBy": "Superadmin Regulasi Energi"
   },
   {
     "id": "tariff-bbm-pertamax-turbo",
@@ -98,11 +98,11 @@
     "unit": "Rp/liter",
     "validFrom": "2024-01-01",
     "validTo": null,
-    "isActive": true,
+    "isActive": false,
     "notes": "BBM Umum Non-Subsidi RON 98",
     "sourceLabel": "Pertamina Patra Niaga",
-    "updatedAt": "2026-01-01T00:00:00.000Z",
-    "updatedBy": "Superadmin"
+    "updatedAt": "2026-11-15T12:45:34.805Z",
+    "updatedBy": "Superadmin Regulasi Energi"
   },
   {
     "id": "tariff-bbm-biosolar",
@@ -113,10 +113,38 @@
     "unit": "Rp/liter",
     "validFrom": "2024-01-01",
     "validTo": null,
-    "isActive": true,
+    "isActive": false,
     "notes": "BBM Subsidi Solar",
     "sourceLabel": "Pertamina Patra Niaga",
-    "updatedAt": "2026-01-01T00:00:00.000Z",
-    "updatedBy": "Superadmin"
+    "updatedAt": "2026-11-15T12:45:35.866Z",
+    "updatedBy": "Superadmin Regulasi Energi"
+  },
+  {
+    "id": "tariff-mwg6uevm",
+    "code": "BBM_TEST",
+    "name": "BBM Ron 98 Uji",
+    "category": "BBM",
+    "pricePerUnit": 15500,
+    "unit": "Rp/liter",
+    "validFrom": "2026-01-01",
+    "validTo": null,
+    "isActive": false,
+    "sourceLabel": "Regulasi Resmi ESDM / PLN",
+    "updatedAt": "2026-11-15T12:50:20.391Z",
+    "updatedBy": "Superadmin Regulasi Energi"
+  },
+  {
+    "id": "tariff-mwimih1e",
+    "code": "PLN_R1E3_980",
+    "name": "listrik publik",
+    "category": "SPKLU",
+    "pricePerUnit": 1280,
+    "unit": "Rp/kVA",
+    "validFrom": "2026-01-01",
+    "validTo": "2026-11-30",
+    "isActive": true,
+    "sourceLabel": "Regulasi Resmi ESDM / PLN",
+    "updatedAt": "2026-11-16T02:07:29.474Z",
+    "updatedBy": "Superadmin Regulasi Energi"
   }
 ]

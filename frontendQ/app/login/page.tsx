@@ -80,7 +80,7 @@ export default function LoginPage() {
             <p className="mt-1 text-[11px] text-slate-500">
               Klik peran di bawah untuk mengisi email akun demo, lalu masukkan password demo:
             </p>
-            <div className="mt-3.5 grid gap-2 sm:grid-cols-3">
+            <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 data-testid="demo-user-btn"
@@ -102,10 +102,24 @@ export default function LoginPage() {
                 className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-[#2563EB] hover:bg-blue-50"
               >
                 <span className="block text-xs font-extrabold text-slate-900">
-                  Admin Mitra
+                  Admin Mitra (Nusantara EV Hub)
                 </span>
                 <span className="mt-0.5 block truncate text-[10px] text-slate-500">
                   mitra@mobilitiq.id
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="demo-mitra2-btn"
+                onClick={() => selectDemoEmail("mitra2@mobilitiq.id")}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-[#2563EB] hover:bg-blue-50"
+              >
+                <span className="block text-xs font-extrabold text-slate-900">
+                  Admin Mitra 2 (Jabar-Jatim)
+                </span>
+                <span className="mt-0.5 block truncate text-[10px] text-slate-500">
+                  mitra2@mobilitiq.id
                 </span>
               </button>
 
