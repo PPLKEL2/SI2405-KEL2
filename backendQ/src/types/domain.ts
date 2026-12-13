@@ -617,6 +617,49 @@ export interface BatteryReplacementCostResult {
   estimationDisclaimer: string;
 }
 
+// Manajemen Rencana & Target Pembelian EV (/rencana-ev)
+export type EvPurchasePlanStatus = "Menabung" | "Siap Test Drive" | "Siap Beli";
+export type EvPurchaseScheme = "DP" | "CASH";
+
+export interface EvPurchasePlan {
+  id: string;
+  userId: string;
+  evModelId: string;
+  evBrand: string;
+  evModelName: string;
+  evOtrPriceIdr: number;
+  planTitle: string;
+  purchaseScheme: EvPurchaseScheme;
+  dpPercent?: number;
+  targetAmountIdr: number;
+  durationMonths: number;
+  savedFundIdr: number;
+  targetPurchaseMonth: string; // Format YYYY-MM
+  status: EvPurchasePlanStatus;
+  notes: string;
+  isCompleted: boolean;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EvPurchasePlanWithProgress extends EvPurchasePlan {
+  remainingBudgetIdr: number;
+  fundingProgressPercent: number;
+  recommendedMonthlySavingIdr: number;
+}
+
+export interface EvPurchasePlanInput {
+  evModelId: string;
+  planTitle: string;
+  purchaseScheme?: EvPurchaseScheme;
+  dpPercent?: number | string;
+  targetAmountIdr?: number | string;
+  durationMonths?: number | string;
+  savedFundIdr: number | string;
+  targetPurchaseMonth?: string;
+  status?: EvPurchasePlanStatus;
+  notes?: string;
 // PBI 24: Laporan Hasil Simulasi dalam Bentuk PDF
 export type ReportSectionKey =
   | "ringkasan"
@@ -1168,3 +1211,38 @@ export interface HomeChargerInput {
 
 
 
+
+// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV
+export type VehicleFinancingTenorMonths = 12 | 24 | 36 | 48 | 60;
+
+export interface VehicleFinancingInput {
+  vehiclePriceIdr: number;
+  downPaymentIdr: number;
+  tenorMonths: number;
+  /** Bunga flat per tahun dalam persen (opsional, default 7%). 0 = cicilan tanpa bunga. */
+  annualInterestRatePct?: number;
+  evModelId?: string;
+  evModelName?: string;
+}
+
+export interface VehicleFinancingResult {
+  evModelId?: string;
+  evModelName?: string;
+  vehiclePriceIdr: number;
+  downPaymentIdr: number;
+  downPaymentPercentage: number;
+  loanPrincipalIdr: number;
+  tenorMonths: number;
+  tenorYears: number;
+  annualInterestRatePct: number;
+  interestMethodLabel: string;
+  totalInterestIdr: number;
+  totalLoanPaymentIdr: number;
+  monthlyInstallmentIdr: number;
+  /** Dana awal yang harus disiapkan di muka (uang muka). */
+  initialFundsIdr: number;
+  /** Total seluruh pengeluaran: uang muka + total cicilan. */
+  totalPaidIdr: number;
+  assumptionLabel: string;
+  explanation: string;
+}

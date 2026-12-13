@@ -108,6 +108,30 @@ export function Navbar() {
   const isCalculatorActive = pathname.startsWith("/kalkulator");
 
   const flatLinks: NavLinkItem[] =
+  const publicNavLinks = [
+    { label: "Kalkulator BBM", href: "/kalkulator/bbm" },
+    { label: "Perawatan", href: "/kalkulator/perawatan" },
+    { label: "Energi EV", href: "/kalkulator/energi-ev" },
+    { label: "Charging Rumah", href: "/kalkulator/charging-rumah" },
+    { label: "Jarak Tempuh", href: "/kalkulator/baterai-ev" },
+    { label: "Degradasi Baterai", href: "/kalkulator/degradasi-baterai" },
+    { label: "Ganti Baterai", href: "/kalkulator/penggantian-baterai" },
+    { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
+    { label: "Emisi", href: "/kalkulator/emisi" },
+    { label: "Katalog EV", href: "/katalog" },
+    { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+    { label: "Konsultasi", href: "/konsultasi" },
+    { label: "Rencana EV", href: "/rencana-ev" },
+    { label: "TCO", href: "/kalkulator/tco" },
+    { label: "Balik Modal", href: "/kalkulator/balik-modal" },
+    { label: "Cicilan EV", href: "/kalkulator/cicilan-ev" },
+    { label: "Katalog EV", href: "/katalog" },
+    { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+    { label: "Konsultasi", href: "/konsultasi" },
+    { label: "Laporan PDF", href: "/laporan" },
+  ];
+
+  const roleNavLinks =
     user?.role === "MITRA"
       ? MITRA_NAV_LINKS
       : user?.role === "SUPERADMIN"

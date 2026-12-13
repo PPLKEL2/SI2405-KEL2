@@ -151,22 +151,5 @@
     "active": true,
     "createdAt": "2026-01-01T00:00:00.000Z",
     "updatedAt": "2026-01-01T00:00:00.000Z"
-  },
-  {
-    "id": 10,
-    "name": "SPKLU BAND",
-    "category": "SPKLU",
-    "city": "Jakarta",
-    "address": "Jl. minangkabau",
-    "latitude": -6.2088,
-    "longitude": 106.8456,
-    "operatingHours": "24 Jam",
-    "contact": "021-1234567",
-    "powerSpec": "DC Ultra Fast 100 kW (CCS2)",
-    "operator": "Mitra EV Nusantara",
-    "active": true,
-    "ownerMitraId": "usr-mitra-01",
-    "createdAt": "2026-12-13T09:15:49.776Z",
-    "updatedAt": "2026-12-13T09:15:49.776Z"
   }
 ]

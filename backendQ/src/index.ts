@@ -7,6 +7,7 @@ import { evModelsRouter } from "./routes/ev-models.js";
 import { facilitiesRouter } from "./routes/facilities.js";
 import { facilityOperationalStatusRouter } from "./routes/facility-operational-status.js";
 import { adminRegulationRouter } from "./routes/admin-regulation.js";
+import { evPurchasePlansRouter } from "./routes/ev-purchase-plans.js";
 import { reportsRouter } from "./routes/reports.js";
 import { homeChargersRouter } from "./routes/home-chargers.js";
 
@@ -75,6 +76,11 @@ const handleRootExplorer = (req: Request, res: Response) => {
       { method: "POST", path: "/api/v1/calculations/tco", desc: "Perbandingan Total Biaya Kepemilikan (TCO) Multi-Tahun (PBI 21)" },
       { method: "POST", path: "/api/v1/calculations/payback", desc: "Analisis waktu balik modal (Payback Period) EV (PBI 22)" },
       { method: "POST", path: "/api/v1/facilities/route", desc: "Kalkulasi rute, jarak & durasi ke SPKLU (PBI 12)" },
+      { method: "POST", path: "/api/v1/calculations/ev-energy", desc: "Simulator konsumsi energi EV (PBI 07 / KEL2-62)" },
+      { method: "POST", path: "/api/v1/calculations/comparison", desc: "Komparasi biaya bulanan BBM vs Listrik (PBI 08 / KEL2-72)" },
+      { method: "POST", path: "/api/v1/calculations/battery-degradation", desc: "Estimasi penurunan kapasitas baterai EV (PBI 17 / KEL2-81)" },
+      { method: "POST", path: "/api/v1/calculations/vehicle-financing", desc: "Estimasi dana awal & cicilan pembelian EV (PBI 16 / KEL2-79)" },
+      { method: "POST", path: "/api/v1/facilities/route-eta", desc: "Kalkulasi rute, jarak & durasi ke SPKLU (PBI 12)" },
       { method: "POST", path: "/api/v1/reports/compile", desc: "Kompilasi data laporan hasil simulasi (PBI 24)" },
       { method: "POST", path: "/api/v1/reports/pdf", desc: "Unduh laporan hasil simulasi dalam format PDF (PBI 24)" },
     ],
@@ -82,6 +88,7 @@ const handleRootExplorer = (req: Request, res: Response) => {
       { method: "POST", path: "/api/v1/auth/login", desc: "Login akun (USER, MITRA, SUPERADMIN)" },
       { method: "POST", path: "/api/v1/auth/logout", desc: "Logout dan pembatalan sesi" },
       { method: "GET", path: "/api/v1/auth/me", desc: "Profil pengguna & peran sesi aktif" },
+      { method: "GET/POST/PUT/DELETE", path: "/api/v1/ev-plans", desc: "Manajemen Rencana & Target Pembelian EV milik pengguna login" },
     ],
     mitraEndpoints: [
       { method: "GET", path: "/api/v1/mitra/dashboard-summary", desc: "Ringkasan statistik Dashboard Mitra (Figma Frame 22)" },
@@ -243,6 +250,7 @@ app.use("/api/v1", evModelsRouter);
 app.use("/api/v1", facilitiesRouter);
 app.use("/api/v1", facilityOperationalStatusRouter);
 app.use("/api/v1", adminRegulationRouter);
+app.use("/api/v1", evPurchasePlansRouter);
 app.use("/api/v1", reportsRouter);
 app.use("/api/v1", homeChargersRouter);
 
