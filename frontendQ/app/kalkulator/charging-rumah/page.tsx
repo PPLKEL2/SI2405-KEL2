@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface EvModel {
   id: string;
@@ -14,6 +15,18 @@ interface EvModel {
   batteryKwh: number;
   acChargerKw: number;
   chargerType?: string;
+}
+
+interface HomeChargerOption {
+  id: string;
+  ownerMitraName: string;
+  brand: string;
+  modelName: string;
+  chargerPowerKw: number;
+  connectorType: string;
+  devicePriceIdr: number;
+  dataSource: string;
+  isActive: boolean;
 }
 
 const FALLBACK_EV_MODELS: EvModel[] = [
@@ -120,6 +133,8 @@ export default function HomeChargingFeasibilityPage() {
   const { user } = useAuth();
   const [evModels, setEvModels] = useState<EvModel[]>(FALLBACK_EV_MODELS);
   const [selectedEvId, setSelectedEvId] = useState<string>("ev-alva-one");
+  const [homeChargers, setHomeChargers] = useState<HomeChargerOption[]>([]);
+  const [selectedHomeChargerId, setSelectedHomeChargerId] = useState<string>("manual");
 
   const [homePowerInput, setHomePowerInput] = useState<string>("2200");
   const [chargerPowerInput, setChargerPowerInput] = useState<string>("0.84");
@@ -152,13 +167,18 @@ export default function HomeChargingFeasibilityPage() {
   }, [user]);
 
   useEffect(() => {
-    apiFetch<{ data: { evModels: EvModel[]; energyTariffs: any[] } }>("/reference/bootstrap")
+    apiFetch<{
+      data: { evModels: EvModel[]; energyTariffs: any[]; homeChargers?: HomeChargerOption[] };
+    }>("/reference/bootstrap")
       .then((res) => {
         const apiModels = (res.data.evModels || []).filter(
           (m) => Number(m.batteryKwh) > 0 && Number(m.acChargerKw) > 0
         );
         if (apiModels.length > 0) {
           setEvModels(apiModels);
+        }
+        if (Array.isArray(res.data.homeChargers)) {
+          setHomeChargers(res.data.homeChargers.filter((c) => c.isActive));
         }
         const tariffs = res.data.energyTariffs || [];
         const t900 = tariffs.find((t: any) => t.code === "PLN_R1_900VA");
@@ -167,6 +187,14 @@ export default function HomeChargingFeasibilityPage() {
         if (t900) setTariff900(Number(t900.pricePerUnit));
         if (t1300) setTariff1300To2200(Number(t1300.pricePerUnit));
         if (t3500) setTariff3500Up(Number(t3500.pricePerUnit));
+      })
+      .catch(() => {});
+
+    apiFetch<{ data: HomeChargerOption[] }>("/home-chargers")
+      .then((res) => {
+        if (Array.isArray(res.data)) {
+          setHomeChargers(res.data.filter((c) => c.isActive));
+        }
       })
       .catch(() => {});
   }, []);
@@ -233,8 +261,24 @@ export default function HomeChargingFeasibilityPage() {
       evModels.find((m) => m.id === modelId) ||
       FALLBACK_EV_MODELS.find((m) => m.id === modelId);
     if (found) {
-      syncChargerPower(String(found.acChargerKw));
+      if (selectedHomeChargerId === "manual") {
+        syncChargerPower(String(found.acChargerKw));
+      }
       syncEnergyNeeded(String(found.batteryKwh));
+    }
+  };
+
+  const selectedHomeCharger =
+    selectedHomeChargerId !== "manual"
+      ? homeChargers.find((c) => c.id === selectedHomeChargerId) || null
+      : null;
+
+  const handleSelectHomeCharger = (chargerId: string) => {
+    setSelectedHomeChargerId(chargerId);
+    if (chargerId === "manual") return;
+    const found = homeChargers.find((c) => c.id === chargerId);
+    if (found) {
+      syncChargerPower(String(found.chargerPowerKw));
     }
   };
 
@@ -367,9 +411,90 @@ export default function HomeChargingFeasibilityPage() {
     ? String(homePowerVa)
     : "custom";
 
+  useEffect(() => {
+    if (validationError) return;
+    const status = isOverloaded
+      ? "TIDAK_CUKUP"
+      : isWarningZone
+      ? "CUKUP_BERISIKO"
+      : "CUKUP";
+    const statusLabel = isOverloaded
+      ? "Tidak Cukup — Daya Rumah Tidak Memadai"
+      : isWarningZone
+      ? "Cukup — Waspada Potensi Overload"
+      : "Cukup — Layak untuk Charging di Rumah";
+    const timer = setTimeout(() => {
+      saveSimulationSnapshot({
+        module: "home_charging",
+        scenarioName: `Charging Rumah ${homePowerVa.toLocaleString("id-ID")} VA (${selectedModel ? `${selectedModel.brand} ${selectedModel.modelName}` : `${chargerPowerKw} kW`})`,
+        vehicleSummary: selectedModel
+          ? {
+              evName: `${selectedModel.brand} ${selectedModel.modelName}`,
+              category: selectedModel.category === "Mobil" ? "Mobil" : "Motor",
+            }
+          : undefined,
+        inputs: {
+          homePowerVa,
+          chargerPowerKw,
+          energyNeededKwh,
+          householdLoadWatt,
+          evModelId: selectedModel?.id,
+        },
+        result: {
+          homePowerVa,
+          homePowerKw: Number((homePowerVa / 1000).toFixed(2)),
+          safeLimitWatt,
+          chargerPowerKw: Number(chargerPowerKw.toFixed(3)),
+          chargerPowerWatt,
+          householdLoadWatt,
+          totalLoadWatt,
+          remainingPowerWatt,
+          deficitWatt,
+          utilizationPercentage: Number(utilizationPct.toFixed(1)),
+          energyNeededKwh: Number(energyNeededKwh.toFixed(2)),
+          estimatedHours: Number(rawHours.toFixed(2)),
+          estimatedMinutesTotal: totalMinutes,
+          durationFormatted,
+          isSufficient: !isOverloaded,
+          hasOverloadRisk,
+          isOverloaded,
+          status,
+          statusLabel,
+          overloadWarning: hasOverloadRisk
+            ? `Utilisasi daya mencapai ${utilizationPct.toFixed(1)}% dari kapasitas ${homePowerVa.toLocaleString("id-ID")} VA.`
+            : null,
+          recommendedPlnVa,
+          estimatedChargingCostIdr: estimatedSessionCostIdr,
+        },
+      });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [
+    validationError,
+    homePowerVa,
+    chargerPowerKw,
+    chargerPowerWatt,
+    energyNeededKwh,
+    householdLoadWatt,
+    totalLoadWatt,
+    safeLimitWatt,
+    remainingPowerWatt,
+    deficitWatt,
+    utilizationPct,
+    rawHours,
+    totalMinutes,
+    durationFormatted,
+    isOverloaded,
+    isWarningZone,
+    hasOverloadRisk,
+    recommendedPlnVa,
+    estimatedSessionCostIdr,
+    selectedModel,
+  ]);
+
   return (
     <AppShell>
-      <div className="max-w-[1180px]">
+      <div className="mx-auto w-full">
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
             Kelayakan &amp; Estimasi Waktu Charging di Rumah
@@ -495,9 +620,59 @@ export default function HomeChargingFeasibilityPage() {
               </select>
             </div>
 
-            {/* 3. Daya Charger EV */}
+            {/* 3. Daya Charger EV + Pilihan Produk Home Charger (PBI 27) */}
             <div className="mt-5 border-t border-slate-100 pt-4">
-              <div className="mb-1.5 flex items-center justify-between">
+              <div className="mb-3">
+                <label
+                  htmlFor="home-charger-select"
+                  className="mb-1.5 block text-xs font-bold text-slate-800"
+                >
+                  Pilihan produk home charger aktif (opsional)
+                </label>
+                <select
+                  id="home-charger-select"
+                  data-testid="home-charger-select"
+                  value={selectedHomeCharger ? selectedHomeCharger.id : "manual"}
+                  onChange={(e) => handleSelectHomeCharger(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none"
+                >
+                  <option value="manual">Masukkan Daya Charger Manual</option>
+                  {homeChargers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.brand} {c.modelName} ({formatNumberId(c.chargerPowerKw, 2)} kW · {c.connectorType})
+                    </option>
+                  ))}
+                </select>
+                {selectedHomeCharger && (
+                  <div
+                    data-testid="selected-home-charger-info"
+                    className="mt-2 rounded-xl border border-blue-200 bg-[#EEF5FF]/70 p-3 text-[11px]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-900">
+                          {selectedHomeCharger.brand} {selectedHomeCharger.modelName}
+                        </p>
+                        <p className="text-slate-600">
+                          {formatNumberId(selectedHomeCharger.chargerPowerKw, 2)} kW ·{" "}
+                          {selectedHomeCharger.connectorType}
+                        </p>
+                      </div>
+                      <span
+                        data-testid="selected-home-charger-price"
+                        className="num shrink-0 rounded-lg bg-white px-2 py-1 font-extrabold text-[#1E40AF] border border-blue-200"
+                      >
+                        {formatRupiah(selectedHomeCharger.devicePriceIdr)}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[10px] text-slate-500">
+                      Harga perangkat sebagai informasi saja (belum termasuk instalasi, bukan transaksi pembelian). Sumber: {selectedHomeCharger.dataSource} · {selectedHomeCharger.ownerMitraName}.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label
                   htmlFor="charger-power-input"
                   className="text-xs font-bold text-slate-800"
@@ -509,6 +684,34 @@ export default function HomeChargingFeasibilityPage() {
                 </span>
               </div>
 
+              {selectedHomeCharger && (
+                <div className="mb-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      className="text-slate-500"
+                    >
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    Terkunci sesuai produk charger
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="unlock-manual-charger-btn"
+                    onClick={() => setSelectedHomeChargerId("manual")}
+                    className="font-bold text-[#2563EB] hover:underline"
+                  >
+                    Buka Mode Manual
+                  </button>
+                </div>
+              )}
+
               <div className="flex items-center gap-2">
                 <input
                   id="charger-power-input"
@@ -518,15 +721,22 @@ export default function HomeChargingFeasibilityPage() {
                   step="0.05"
                   data-testid="charger-power-input"
                   defaultValue="0.84"
+                  disabled={Boolean(selectedHomeCharger)}
                   onInput={(e) => {
+                    if (selectedHomeCharger) return;
                     setSelectedEvId("custom");
                     syncChargerPower((e.target as HTMLInputElement).value);
                   }}
                   onChange={(e) => {
+                    if (selectedHomeCharger) return;
                     setSelectedEvId("custom");
                     syncChargerPower(e.target.value);
                   }}
-                  className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs font-semibold num focus:border-[#2563EB] focus:outline-none"
+                  className={`h-9 w-full rounded-xl border px-3 text-xs font-semibold num focus:outline-none ${
+                    selectedHomeCharger
+                      ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500"
+                      : "border-slate-200 bg-white text-slate-900 focus:border-[#2563EB]"
+                  }`}
                 />
                 <span className="shrink-0 text-xs font-medium text-slate-500">kW / W</span>
               </div>
@@ -536,12 +746,16 @@ export default function HomeChargingFeasibilityPage() {
                   <button
                     key={item.kw}
                     type="button"
+                    disabled={Boolean(selectedHomeCharger)}
                     onClick={() => {
+                      if (selectedHomeCharger) return;
                       setSelectedEvId("custom");
                       syncChargerPower(item.kw);
                     }}
                     className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-                      Math.abs(chargerPowerKw - Number(item.kw)) < 0.01
+                      selectedHomeCharger
+                        ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                        : Math.abs(chargerPowerKw - Number(item.kw)) < 0.01
                         ? "border-[#2563EB] bg-[#EEF5FF] text-[#2563EB]"
                         : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
                     }`}

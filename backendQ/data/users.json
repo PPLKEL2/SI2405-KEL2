@@ -22,6 +22,17 @@
     "createdAt": "2026-01-01T00:00:00.000Z"
   },
   {
+    "id": "usr-mitra-02",
+    "email": "mitra2@mobilitiq.id",
+    "name": "Admin Mitra Energi Regional",
+    "role": "MITRA",
+    "organizationName": "Mitra Energi Jabar-Jatim",
+    "city": "Bandung",
+    "passwordHash": "scrypt$d4e5f60718293a4b5c6d7e8f90a1b2c3$5dd94ffac68a27f4d9d50ddb35365416ff3509db8bd7188a5608fe82ad2c81cb2196e9b17003bfaeee5a1736964ec09a76a094616bd828fe4c62c983b0abc927",
+    "isActive": true,
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  },
+  {
     "id": "usr-superadmin-01",
     "email": "superadmin@mobilitiq.id",
     "name": "Superadmin Regulasi Energi",
@@ -31,41 +42,5 @@
     "passwordHash": "scrypt$c3d4e5f60718293a4b5c6d7e8f90a1b2$bf507ac48b7cc9d535d12466c6dcd38f34f9de2a93b0fb0e0f836e8da15e3453631e1bb1d8147d71f9d7aa9f130dbad274110ac696eec1e647a5b939239b0a9c",
     "isActive": true,
     "createdAt": "2026-01-01T00:00:00.000Z"
-  },
-  {
-    "id": "usr-fc0c550f-f8d9-497c-8097-471d2fa44b73",
-    "email": "uji.d33bab8b3c@example.com",
-    "name": "Budi Santoso",
-    "role": "USER",
-    "passwordHash": "scrypt$dce5ce9f6d214afc6b0cacd940b8f520$f9cd25fb87c512b70976d3215893bb327c118ff342505ec256d02467e93ab2ec5ae945201ba50c475717c2313a322aa5231d8e9b6152057a10d755cc4cd2d2d8",
-    "isActive": true,
-    "createdAt": "2026-12-13T11:36:23.210Z"
-  },
-  {
-    "id": "usr-43bf1356-ea32-48e2-9ce3-1a4bfb99fb3c",
-    "email": "uji.e2a6b41b5d@example.com",
-    "name": "Budi Santoso",
-    "role": "USER",
-    "passwordHash": "scrypt$d87aeb1ebdd4b3410d1bb1d3c3ba8794$f85b2540817f99f1e2c52a00f58e24e6d9449863d9ea2445a6f77ae952eb13fabd94168a8d096e0fe5c4c42b636349c5e2c632d886c407fab73043ca864c8f3b",
-    "isActive": true,
-    "createdAt": "2026-12-13T11:36:32.163Z"
-  },
-  {
-    "id": "usr-9e5a8b80-40d3-466a-85cf-40a70847c691",
-    "email": "uji.c24c91e767@example.com",
-    "name": "Budi Santoso",
-    "role": "USER",
-    "passwordHash": "scrypt$9c14896f496f67ed570e63d1c8d6cc9e$5f82499874197eb3ba31db64b896af31f4aaadfa70e13b05f7fafad0f483f8d7287f34e374fe244be90fbbbf548e5afb8a2daa78bfff2790ac48d32110891957",
-    "isActive": true,
-    "createdAt": "2026-12-13T11:36:41.044Z"
-  },
-  {
-    "id": "usr-55faa1d7-f00e-4b7e-a626-f5ff8d431140",
-    "email": "liku@mobilitiq.id",
-    "name": "Liku",
-    "role": "USER",
-    "passwordHash": "scrypt$ff31cb54c8df42b3b00f05a098409a6c$d6088bf131208ea9ccdc0acb115dac22f8f684917154ac797e32633a2f2a3fca60b66368f4a5d68058ff149877118a1ef0b1d0a18cc887143b823611176279d4",
-    "isActive": true,
-    "createdAt": "2026-12-13T11:38:27.197Z"
   }
 ]

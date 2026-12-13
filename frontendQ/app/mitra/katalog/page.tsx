@@ -332,7 +332,7 @@ export default function MitraKatalogPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -383,13 +383,9 @@ export default function MitraKatalogPage() {
                 <select
                   data-testid="ev-form-category"
                   value={form.category}
-                  onChange={(e) => {
-                    handleCategoryChange(e.target.value as "Motor" | "Mobil");
-                    setForm({
-                      ...form,
-                      category: e.target.value as "Motor" | "Mobil",
-                    });
-                  }}
+                  onChange={(e) =>
+                    handleCategoryChange(e.target.value as "Motor" | "Mobil")
+                  }
                   className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
                   <option value="Mobil">Mobil Listrik</option>

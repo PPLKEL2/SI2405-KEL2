@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface IcePreset {
   id: string;
@@ -84,6 +85,16 @@ export default function FuelCostCalculatorPage() {
         body: JSON.stringify(payload),
       });
       setResult(res.data);
+      saveSimulationSnapshot({
+        module: "fuel_cost",
+        scenarioName: `Biaya BBM ${res.data.vehiclePresetName || payload.vehiclePresetName} (${res.data.dailyDistanceKm} km/hari)`,
+        vehicleSummary: {
+          iceName: res.data.vehiclePresetName || payload.vehiclePresetName,
+          category: res.data.vehicleCategory || payload.vehicleCategory,
+        },
+        inputs: payload,
+        result: res.data,
+      });
     } catch (err) {
       if (err instanceof ApiHttpError) {
         setErrorMsg(err.message);
@@ -174,7 +185,7 @@ export default function FuelCostCalculatorPage() {
 
   return (
     <AppShell>
-      <div className="max-w-[1180px]">
+      <div className="mx-auto w-full">
         {/* Header (Figma F06) */}
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">

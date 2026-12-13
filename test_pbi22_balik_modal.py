@@ -38,6 +38,13 @@ def driver():
 
     d = webdriver.Chrome(options=chrome_options)
     d.implicitly_wait(5)
+    # Login akun Pengguna karena Balik Modal merupakan fitur anggota
+    d.get(f"{BASE_URL}/login")
+    wait = WebDriverWait(d, 10)
+    wait.until(EC.visibility_of_element_located((By.CSS_SELECTOR, '[data-testid="login-email"]'))).send_keys("pengguna@mobilitiq.id")
+    d.find_element(By.CSS_SELECTOR, '[data-testid="login-password"]').send_keys("Pengguna123!")
+    d.find_element(By.CSS_SELECTOR, '[data-testid="login-submit"]').click()
+    wait.until(EC.visibility_of_element_located((By.CSS_SELECTOR, '[data-testid="navbar-role-badge"]')))
     yield d
     d.quit()
 

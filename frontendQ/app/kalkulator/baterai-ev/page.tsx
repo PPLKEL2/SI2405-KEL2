@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatNumberId } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface EvCatalogItem {
   id: string;
@@ -164,6 +165,16 @@ export default function BatteryFeasibilityPage() {
         );
         if (seq === requestSeqRef.current) {
           setResult(res.data);
+          saveSimulationSnapshot({
+            module: "battery_feasibility",
+            scenarioName: `Jarak Tempuh ${res.data.evModelName} (${res.data.tripDistanceKm} km)`,
+            vehicleSummary: {
+              evName: res.data.evModelName,
+              category: res.data.evCategory,
+            },
+            inputs: { evModelId: evId, tripDistanceKm: distanceKm },
+            result: res.data as unknown as Record<string, unknown>,
+          });
         }
       } catch (err) {
         if (seq === requestSeqRef.current) {
@@ -223,7 +234,7 @@ export default function BatteryFeasibilityPage() {
 
   return (
     <AppShell>
-      <div className="max-w-[1180px]">
+      <div className="mx-auto w-full">
         {/* Header Halaman */}
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">

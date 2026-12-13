@@ -6,10 +6,10 @@ import {
   destroySessionByToken,
   getSessionFromRequest,
   getSessionTtlSeconds,
+  hashPassword,
   parseCookieHeader,
   resolveRoleRedirectPath,
   setSessionCookie,
-  hashPassword,
   toPublicUser,
   verifyPassword,
 } from "../auth/security.js";

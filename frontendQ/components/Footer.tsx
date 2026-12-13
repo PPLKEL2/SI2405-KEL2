@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-white py-12 text-slate-600">
+    <footer className="no-print border-t border-slate-200 bg-white py-12 text-slate-600">
       <div className="mx-auto max-w-[1280px] px-5 lg:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           {/* Kolom 1: Brand & Keterangan */}
@@ -44,18 +44,18 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/kalkulator/perawatan" className="hover:text-[#2563EB]">
-                  Perawatan BBM vs EV
-                </Link>
-              </li>
-              <li>
-                <Link href="/kalkulator/energi-ev" className="hover:text-[#2563EB]">
-                  Simulator Energi EV
-                </Link>
-              </li>
-              <li>
                 <Link href="/kalkulator/komparasi-biaya" className="hover:text-[#2563EB]">
                   Komparasi Biaya Operasional
+                </Link>
+              </li>
+              <li>
+                <Link href="/kalkulator/tco" className="hover:text-[#2563EB]">
+                  TCO Multi-Tahun &amp; Balik Modal
+                </Link>
+              </li>
+              <li>
+                <Link href="/kalkulator/charging-rumah" className="hover:text-[#2563EB]">
+                  Charging Rumah &amp; Baterai EV
                 </Link>
               </li>
               <li>
@@ -68,6 +68,16 @@ export function Footer() {
                   Peta Fasilitas &amp; Rute
                 </Link>
               </li>
+              <li>
+                <Link href="/konsultasi" className="hover:text-[#2563EB]">
+                  Konsultasi Transisi EV
+                </Link>
+              </li>
+              <li>
+                <Link href="/laporan" className="hover:text-[#2563EB]">
+                  Laporan Simulasi PDF
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -78,7 +88,7 @@ export function Footer() {
             </h4>
             <ul className="mt-3 space-y-2 text-xs">
               <li>
-                <Link href="/mitra/katalog" className="hover:text-[#2563EB]">
+                <Link href="/mitra" className="hover:text-[#2563EB]">
                   Dashboard Mitra EV
                 </Link>
               </li>

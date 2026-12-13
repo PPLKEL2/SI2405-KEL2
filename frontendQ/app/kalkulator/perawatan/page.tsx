@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatNumberId, formatRupiah } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface IcePreset {
   id: string;
@@ -63,6 +64,18 @@ export default function IceMaintenanceCalculatorPage() {
         body: JSON.stringify(payload),
       });
       setResult(res.data);
+      const presetObj = presets.find((p) => p.id === payload.vehiclePresetId);
+      saveSimulationSnapshot({
+        module: "ice_maintenance",
+        scenarioName: `Perawatan ${presetObj?.name || payload.vehicleCategory} (${payload.ownershipYears} tahun)`,
+        vehicleSummary: {
+          iceName: presetObj?.name || payload.vehicleCategory,
+          evName: res.data?.evComparison?.evPresetName,
+          category: payload.vehicleCategory,
+        },
+        inputs: payload,
+        result: res.data,
+      });
     } catch (err) {
       if (err instanceof ApiHttpError) {
         setErrorMsg(err.message);
@@ -111,7 +124,7 @@ export default function IceMaintenanceCalculatorPage() {
 
   return (
     <AppShell>
-      <div className="max-w-[1180px]">
+      <div className="mx-auto w-full">
         {/* Header (Figma F06) */}
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">

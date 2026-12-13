@@ -29,9 +29,13 @@ export const TABLES: Record<string, TableConfig> = {
   "ev-models.json": { table: "ev_models", pk: "id" },
   "facilities.json": { table: "facilities", pk: "id" },
   "service-tariffs.json": { table: "facility_service_tariffs", pk: "id" },
+  "facility-operational-statuses.json": { table: "facility_operational_statuses", pk: "id" },
   "energy-tariffs.json": { table: "energy_tariffs", pk: "id" },
   "energy-tariff-histories.json": { table: "energy_tariff_histories", pk: "id" },
   "ev-incentives.json": { table: "ev_incentive_policies", pk: "id" },
+  "home-chargers.json": { table: "home_chargers", pk: "id" },
+  "ev-purchase-plans.json": { table: "ev_purchase_plans", pk: "id" },
+  "simulation-history.json": { table: "simulation_history", pk: "id" },
 };
 
 type Row = Record<string, unknown>;

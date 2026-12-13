@@ -2,47 +2,124 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+
+interface NavLinkItem {
+  label: string;
+  href: string;
+  desc?: string;
+}
+
+const GUEST_NAV_LINKS: NavLinkItem[] = [
+  { label: "Kalkulator BBM", href: "/kalkulator/bbm" },
+  { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
+  { label: "Katalog EV", href: "/katalog" },
+  { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+  { label: "Konsultasi", href: "/konsultasi" },
+];
+
+const USER_CALCULATOR_GROUPS: Array<{ title: string; items: NavLinkItem[] }> = [
+  {
+    title: "Operasional & Biaya",
+    items: [
+      { label: "Kalkulator BBM", href: "/kalkulator/bbm", desc: "Estimasi biaya BBM harian/bulanan" },
+      { label: "Perawatan", href: "/kalkulator/perawatan", desc: "Servis berkala BBM vs EV" },
+      { label: "Energi EV", href: "/kalkulator/energi-ev", desc: "Konsumsi kWh & tarif campuran" },
+      { label: "Bandingkan", href: "/kalkulator/komparasi-biaya", desc: "Komparasi BBM vs listrik" },
+      { label: "Emisi", href: "/kalkulator/emisi", desc: "Estimasi emisi karbon" },
+    ],
+  },
+  {
+    title: "Baterai & Charging",
+    items: [
+      { label: "Charging Rumah", href: "/kalkulator/charging-rumah", desc: "Cek daya PLN & lama cas" },
+      { label: "Jarak Tempuh", href: "/kalkulator/baterai-ev", desc: "Kecukupan baterai per rute" },
+      { label: "Degradasi Baterai", href: "/kalkulator/degradasi-baterai", desc: "Proyeksi SoH multi-tahun" },
+      { label: "Ganti Baterai", href: "/kalkulator/penggantian-baterai", desc: "Estimasi cadangan ganti baterai" },
+    ],
+  },
+  {
+    title: "Analisis Finansial",
+    items: [
+      { label: "TCO Multi-Tahun", href: "/kalkulator/tco", desc: "Total biaya kepemilikan 1–15 th" },
+      { label: "Balik Modal", href: "/kalkulator/balik-modal", desc: "Payback period & BEP transisi" },
+      { label: "Cicilan EV", href: "/kalkulator/cicilan-ev", desc: "Dana awal & cicilan pembelian" },
+    ],
+  },
+];
+
+const USER_DIRECT_LINKS: NavLinkItem[] = [
+  { label: "Katalog EV", href: "/katalog" },
+  { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+  { label: "Konsultasi", href: "/konsultasi" },
+  { label: "Rencana EV", href: "/rencana-ev" },
+  { label: "Laporan PDF", href: "/laporan" },
+];
+
+const MITRA_NAV_LINKS: NavLinkItem[] = [
+  { label: "Dashboard", href: "/mitra" },
+  { label: "Katalog EV", href: "/mitra/katalog" },
+  { label: "Home Charger", href: "/mitra/home-charger" },
+  { label: "Lokasi Fasilitas", href: "/mitra/fasilitas" },
+  { label: "Harga Layanan", href: "/mitra/harga-layanan" },
+  { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+];
+
+const SUPERADMIN_NAV_LINKS: NavLinkItem[] = [
+  { label: "Tarif Energi", href: "/admin/tarif-energi" },
+  { label: "Insentif & Pajak", href: "/admin/insentif-pajak" },
+  { label: "Katalog EV", href: "/katalog" },
+  { label: "Peta Fasilitas", href: "/fasilitas/peta" },
+];
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [calcMenuOpen, setCalcMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
   const { user, logout } = useAuth();
+
+  useEffect(() => {
+    setCalcMenuOpen(false);
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!calcMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setCalcMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCalcMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [calcMenuOpen]);
 
   if (pathname.startsWith("/mitra")) {
     return null;
   }
 
-  const publicNavLinks = [
-    { label: "Kalkulator BBM", href: "/kalkulator/bbm" },
-    { label: "Perawatan", href: "/kalkulator/perawatan" },
-    { label: "Energi EV", href: "/kalkulator/energi-ev" },
-    { label: "Charging Rumah", href: "/kalkulator/charging-rumah" },
-    { label: "Jarak Tempuh", href: "/kalkulator/baterai-ev" },
-    { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
-    { label: "Cicilan EV", href: "/kalkulator/cicilan-ev" },
-    { label: "Katalog EV", href: "/katalog" },
-    { label: "Peta Fasilitas", href: "/fasilitas/peta" },
-    { label: "Konsultasi", href: "/konsultasi" },
-  ];
+  const isUserRole = user?.role === "USER";
+  const isCalculatorActive = pathname.startsWith("/kalkulator");
 
   const roleNavLinks =
     user?.role === "MITRA"
-      ? [
-          { label: "Katalog EV", href: "/mitra/katalog" },
-          { label: "Lokasi Fasilitas", href: "/mitra/fasilitas" },
-          { label: "Harga Layanan", href: "/mitra/harga-layanan" },
-          { label: "Peta Fasilitas", href: "/fasilitas/peta" },
-        ]
+      ? MITRA_NAV_LINKS
       : user?.role === "SUPERADMIN"
-      ? [
-          { label: "Tarif Energi", href: "/admin/tarif-energi" },
-          { label: "Insentif & Pajak", href: "/admin/insentif-pajak" },
-          { label: "Katalog EV", href: "/katalog" },
-          { label: "Peta Fasilitas", href: "/fasilitas/peta" },
-        ]
-      : publicNavLinks;
+      ? SUPERADMIN_NAV_LINKS
+      : isUserRole
+      ? USER_DIRECT_LINKS
+      : GUEST_NAV_LINKS;
+
+  const flatLinks: NavLinkItem[] = roleNavLinks;
 
   const roleLabel =
     user?.role === "MITRA"
@@ -54,8 +131,8 @@ export function Navbar() {
       : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-5 lg:px-8 2xl:max-w-none">
+    <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-4 px-5 lg:px-8">
         <Link
           href="/"
           className="inline-flex shrink-0 items-center gap-2.5 font-heading text-[19px] font-extrabold tracking-tight text-slate-900"
@@ -80,17 +157,85 @@ export function Navbar() {
           </span>
         </Link>
 
+        {/* Desktop Navigation */}
         <nav
-          className="hidden flex-1 items-center justify-center gap-1 2xl:flex 2xl:gap-1.5"
+          className="hidden flex-1 items-center justify-center gap-1 lg:flex xl:gap-2"
           aria-label="Menu navigasi"
         >
-          {roleNavLinks.map((link) => {
+          {isUserRole && (
+            <div ref={dropdownRef} className="relative">
+              <button
+                type="button"
+                data-testid="nav-kalkulator-dropdown"
+                aria-expanded={calcMenuOpen}
+                onClick={() => setCalcMenuOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                  isCalculatorActive || calcMenuOpen
+                    ? "bg-[#EEF5FF] text-[#2563EB]"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <span>Kalkulator</span>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  className={`transition-transform ${calcMenuOpen ? "rotate-180" : ""}`}
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {calcMenuOpen && (
+                <div className="absolute left-1/2 top-full z-50 mt-2 w-[640px] -translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+                  <div className="grid grid-cols-3 gap-4">
+                    {USER_CALCULATOR_GROUPS.map((group) => (
+                      <div key={group.title}>
+                        <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          {group.title}
+                        </p>
+                        <div className="mt-2 space-y-1">
+                          {group.items.map((item) => {
+                            const active = pathname === item.href;
+                            return (
+                              <Link
+                                key={item.href}
+                                href={item.href}
+                                onClick={() => setCalcMenuOpen(false)}
+                                className={`block rounded-xl px-2.5 py-2 transition ${
+                                  active
+                                    ? "bg-[#EEF5FF] text-[#2563EB]"
+                                    : "text-slate-700 hover:bg-slate-50"
+                                }`}
+                              >
+                                <span className="block text-xs font-bold">{item.label}</span>
+                                {item.desc && (
+                                  <span className="mt-0.5 block text-[10px] leading-snug text-slate-500">
+                                    {item.desc}
+                                  </span>
+                                )}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {flatLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-semibold transition-colors xl:px-3 ${
+                className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
                   isActive
                     ? "bg-[#EEF5FF] text-[#2563EB]"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -102,6 +247,7 @@ export function Navbar() {
           })}
         </nav>
 
+        {/* Right CTA / User Status */}
         <div className="flex shrink-0 items-center gap-3">
           {user ? (
             <div className="flex items-center gap-3">
@@ -174,9 +320,10 @@ export function Navbar() {
             </>
           )}
 
+          {/* Mobile hamburger */}
           <button
             type="button"
-            className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 2xl:hidden"
+            className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Buka menu"
           >
@@ -198,10 +345,39 @@ export function Navbar() {
         </div>
       </div>
 
+      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-5 pb-5 pt-3 2xl:hidden">
+        <div className="max-h-[calc(100vh-64px)] overflow-y-auto border-t border-slate-200 bg-white px-5 pb-5 pt-3 lg:hidden">
+          {isUserRole && (
+            <div className="mb-3 space-y-3 border-b border-slate-100 pb-3">
+              {USER_CALCULATOR_GROUPS.map((group) => (
+                <div key={group.title}>
+                  <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {group.title}
+                  </p>
+                  <div className="mt-1 space-y-0.5">
+                    {group.items.map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={`flex h-9 items-center rounded-xl px-3 text-sm font-semibold transition ${
+                          pathname === link.href
+                            ? "bg-[#EEF5FF] text-[#2563EB]"
+                            : "text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {link.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="space-y-1">
-            {roleNavLinks.map((link) => (
+            {flatLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -217,6 +393,12 @@ export function Navbar() {
             ))}
           </div>
 
+          {!user && (
+            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+              Masuk untuk membuka 9 fitur lanjutan (Perawatan, Energi EV, Charging Rumah, Jarak Tempuh, Degradasi, Ganti Baterai, TCO, Balik Modal &amp; Laporan PDF).
+            </p>
+          )}
+
           <div className="mt-4 border-t border-slate-100 pt-3">
             {user ? (
               <div className="flex items-center justify-between">
@@ -226,7 +408,7 @@ export function Navbar() {
                 </div>
                 <button
                   type="button"
-                  data-testid="logout-button"
+                  data-testid="mobile-logout-button"
                   onClick={() => {
                     setMobileOpen(false);
                     logout();
@@ -240,7 +422,7 @@ export function Navbar() {
               <div className="space-y-2">
                 <Link
                   href="/register"
-                  data-testid="nav-register-link-mobile"
+                  data-testid="mobile-register-link"
                   onClick={() => setMobileOpen(false)}
                   className="block w-full rounded-xl border border-slate-200 bg-white py-2 text-center text-xs font-bold text-slate-700"
                 >
@@ -248,7 +430,7 @@ export function Navbar() {
                 </Link>
                 <Link
                   href="/login"
-                  data-testid="nav-login-link"
+                  data-testid="mobile-login-link"
                   onClick={() => setMobileOpen(false)}
                   className="block w-full rounded-xl bg-[#2563EB] py-2 text-center text-xs font-bold text-white"
                 >

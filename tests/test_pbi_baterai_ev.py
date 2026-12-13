@@ -17,6 +17,7 @@ Pemetaan Scenario ID & Case ID (Sinkron 1:1 dengan Excel Template Tim):
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 import pytest
@@ -29,18 +30,35 @@ from selenium.webdriver.support import expected_conditions as EC
 BASE_URL = os.getenv("BASE_URL", "http://localhost:3000")
 API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:4000/api/v1")
 BATERAI_EV_URL = f"{BASE_URL}/kalkulator/baterai-ev"
+# ponytail: auto slow-mo on visible browser for demo recording; instant in HEADLESS=1
+SLOW_MO = float(os.getenv("SLOW_MO", "0" if os.getenv("HEADLESS", "0") == "1" else "2.5"))
+PAGE_ZOOM = os.getenv("PAGE_ZOOM", "1" if os.getenv("HEADLESS", "0") == "1" else "0.8")
+
+
+def pause(multiplier=1.0):
+    if SLOW_MO > 0:
+        time.sleep(SLOW_MO * multiplier)
 
 
 @pytest.fixture
 def driver():
     options = webdriver.ChromeOptions()
-    if os.getenv("HEADLESS", "0") == "1":
+    headless = os.getenv("HEADLESS", "0") == "1"
+    if headless:
         options.add_argument("--headless=new")
-    options.add_argument("--window-size=1440,1000")
+        options.add_argument("--window-size=1440,1000")
+    else:
+        options.add_argument("--start-maximized")
 
     browser = webdriver.Chrome(options=options)
-    browser.set_window_size(1440, 1000)
+    if headless:
+        browser.set_window_size(1440, 1000)
+    elif os.getenv("FULLSCREEN", "0") == "1":
+        browser.fullscreen_window()
+    else:
+        browser.maximize_window()
     yield browser
+    pause(1.5)
     browser.quit()
 
 
@@ -53,6 +71,8 @@ def field(driver, test_id):
 
 
 def wait_catalog_ready(driver):
+    if PAGE_ZOOM != "1":
+        driver.execute_script("document.documentElement.style.zoom = arguments[0];", PAGE_ZOOM)
     WebDriverWait(driver, 10).until(
         lambda d: len(
             Select(field(d, "ev-model-select")).options
@@ -61,11 +81,13 @@ def wait_catalog_ready(driver):
         and Select(field(d, "ev-model-select")).first_selected_option.get_attribute("value")
         != ""
     )
+    pause(0.8)
 
 
 def select_ev(driver, ev_id):
     wait_catalog_ready(driver)
     Select(field(driver, "ev-model-select")).select_by_value(ev_id)
+    pause()
 
 
 def set_distance(driver, value):
@@ -85,11 +107,13 @@ def set_distance(driver, value):
         element,
         str(value),
     )
+    pause()
 
 
 def calculate(driver):
     btn = field(driver, "calculate-button")
     driver.execute_script("arguments[0].click();", btn)
+    pause()
 
 
 def visible_text(driver, test_id):

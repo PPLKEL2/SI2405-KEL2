@@ -45,6 +45,11 @@ dari halaman Mitra/Superadmin tersimpan di Supabase (lihat di **Table Editor**).
 - Jika Anda **sudah** menjalankan `schema.sql` versi lama, jalankan sekali `supabase/migrations/002_users_registration_constraints.sql` untuk menambah constraint tabel `users`.
 - Cek koneksi: `GET /api/v1/health` menampilkan `"storage": "supabase"` bila terhubung (atau `"local-json"` bila tidak).
 
+## Sudah pernah menjalankan schema.sql versi lama?
+Jalankan ulang **seluruh** `supabase/schema.sql` di SQL Editor (aman diulang, hanya menambah yang belum ada).
+Versi terbaru menambah tabel `facility_operational_statuses`, `home_chargers`, `ev_purchase_plans`, `simulation_history`
+dan kolom `facilities.owner_mitra_id`. Setelah itu jalankan lagi `npm --prefix backendQ run db:seed`.
+
 ## Cara kerja singkat
 - `SUPABASE_*` terisi → data dimuat dari Supabase saat server start, perubahan disinkronkan ke database.
 - `SUPABASE_*` kosong → otomatis memakai file JSON lokal (perilaku lama). Unit test tetap berjalan offline.
@@ -55,4 +60,6 @@ dari halaman Mitra/Superadmin tersimpan di Supabase (lihat di **Table Editor**).
 |---|---|
 | `Gagal membaca tabel "..."` | `schema.sql` belum dijalankan, atau URL/key salah. |
 | `Gagal menyimpan ke Supabase (...)` | Cek koneksi internet; data tetap tampil di memori tapi belum tersimpan. |
+| `permission denied for table ...` | Jalankan `supabase/migrations/003_grant_service_role.sql` di SQL Editor (memberi hak akses ke role backend). |
+| `Invalid path specified in request URL` | `SUPABASE_URL` salah: harus `https://xxxx.supabase.co` saja, tanpa `/rest/v1/`. |
 | Project free tidak aktif | Project Supabase gratis di-pause setelah ±1 minggu tidak dipakai; klik **Restore** di dashboard. |
