@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 import { useAuth } from "@/lib/auth-context";
 import {
   calculateConsultationRecommendation,
@@ -267,6 +268,24 @@ export function ConsultationClient() {
       icePresets
     );
   }, [pathState.completed, activePath, pathState.answers, evCatalog, icePresets]);
+
+  useEffect(() => {
+    if (!simulation) return;
+    saveSimulationSnapshot({
+      module: "consultation",
+      scenarioName: `Konsultasi EV (${activePath === "jalur-b" ? "Evaluasi Kendaraan Lama" : "Pembelian EV Baru"}): ${simulation.recommendedEv.brand} ${simulation.recommendedEv.modelName}`,
+      vehicleSummary: {
+        iceName: simulation.comparableIceLabel,
+        evName: `${simulation.recommendedEv.brand} ${simulation.recommendedEv.modelName}`,
+        category: simulation.category,
+      },
+      inputs: {
+        path: activePath,
+        ...pathState.answers,
+      },
+      result: simulation as unknown as Record<string, unknown>,
+    });
+  }, [simulation, activePath, pathState.answers]);
 
   const currentStepDisplay = pathState.completed
     ? steps.length

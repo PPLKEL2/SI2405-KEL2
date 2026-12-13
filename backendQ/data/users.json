@@ -22,6 +22,17 @@
     "createdAt": "2026-01-01T00:00:00.000Z"
   },
   {
+    "id": "usr-mitra-02",
+    "email": "mitra2@mobilitiq.id",
+    "name": "Admin Mitra Energi Regional",
+    "role": "MITRA",
+    "organizationName": "Mitra Energi Jabar-Jatim",
+    "city": "Bandung",
+    "passwordHash": "scrypt$d4e5f60718293a4b5c6d7e8f90a1b2c3$5dd94ffac68a27f4d9d50ddb35365416ff3509db8bd7188a5608fe82ad2c81cb2196e9b17003bfaeee5a1736964ec09a76a094616bd828fe4c62c983b0abc927",
+    "isActive": true,
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  },
+  {
     "id": "usr-superadmin-01",
     "email": "superadmin@mobilitiq.id",
     "name": "Superadmin Regulasi Energi",

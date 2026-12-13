@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiHttpError, formatRupiah as formatIdr, formatNumberId } from "@/lib/api";
+import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface EvModelOption {
   id: string;
@@ -470,6 +471,13 @@ export default function BatteryReplacementCostCalculatorPage() {
         }
       );
       setResult(res.data);
+      saveSimulationSnapshot({
+        module: "battery_replacement",
+        scenarioName: `Penggantian Baterai ${res.data.evModelName || `${res.data.batteryCapacityKwh} kWh`} (${res.data.horizonYears} tahun)`,
+        vehicleSummary: res.data.evModelName ? { evName: res.data.evModelName } : undefined,
+        inputs: payload,
+        result: res.data as unknown as Record<string, unknown>,
+      });
     } catch (err) {
       if (err instanceof ApiHttpError) {
         setErrorMsg(err.message);
@@ -657,24 +665,7 @@ export default function BatteryReplacementCostCalculatorPage() {
         {/* Header & Badge Estimasi (PBI 18 / KEL2-80) */}
         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-[#EEF5FF] px-2.5 py-0.5 text-[11px] font-bold text-[#2563EB]">
-                PBI 18 · KEL2-80
-              </span>
-              <span
-                data-testid="estimation-badge"
-                className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800"
-              >
-                {currentResult.estimationBadgeLabel}
-              </span>
-              <span
-                data-testid="reference-period-badge"
-                className="rounded-md border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600"
-              >
-                {currentResult.referencePeriod}
-              </span>
-            </div>
-            <h1 className="mt-1.5 font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
+            <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
               Estimasi Biaya Penggantian Baterai EV
             </h1>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm">

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-white py-12 text-slate-600">
+    <footer className="no-print border-t border-slate-200 bg-white py-12 text-slate-600">
       <div className="mx-auto max-w-[1280px] px-5 lg:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           {/* Kolom 1: Brand & Keterangan */}

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { EvModel, EvModelInput, VehicleCategory } from "../types/domain.js";
+import { EV_SPEC_LIMITS, describeLimit, type EvSpecKey } from "../data/ev-spec-limits.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -207,6 +208,37 @@ export function validateEvModelInput(input: Partial<EvModelInput>): EvModelValid
   }
   if (!chargerType) errors.chargerType = "Tipe charger wajib diisi.";
 
+  const validCategory = category === "Motor" || category === "Mobil";
+  const limits = validCategory ? EV_SPEC_LIMITS[category] : undefined;
+  const kategoriLabel = category === "Motor" ? "motor listrik" : "mobil listrik";
+
+  // Validasi rentang per kategori (Motor & Mobil punya batas berbeda).
+  const checkRange = (key: EvSpecKey, raw: unknown, optional = false): number => {
+    const isBlank = raw === undefined || raw === null || raw === "";
+    const num = isBlank ? NaN : Number(raw);
+    if (!limits) return num; // kategori belum valid; error kategori sudah dicatat
+    const lim = limits[key];
+    if (isBlank && optional) return NaN;
+    if (!Number.isFinite(num) || num < lim.min || num > lim.max) {
+      errors[key] = `${lim.label} untuk ${kategoriLabel} harus berupa angka antara ${describeLimit(lim)}.`;
+    }
+    return num;
+  };
+
+  const otrPriceIdr = checkRange("otrPriceIdr", input.otrPriceIdr);
+  const batteryKwh = checkRange("batteryKwh", input.batteryKwh);
+  const consumptionKwh100km = checkRange("consumptionKwh100km", input.consumptionKwh100km);
+  const wltpRangeKm = checkRange("wltpRangeKm", input.wltpRangeKm);
+  const motorPowerKw = checkRange("motorPowerKw", input.motorPowerKw);
+
+  const acBlank = input.acChargerKw === undefined || input.acChargerKw === "";
+  const acChargerKw = acBlank
+    ? category === "Mobil" ? 7.0 : 0.8
+    : checkRange("acChargerKw", input.acChargerKw);
+
+  const dcBlank = input.dcChargerKw === undefined || input.dcChargerKw === "";
+  const dcChargerKw = dcBlank ? 0 : checkRange("dcChargerKw", input.dcChargerKw);
+  /* Legacy global validation (replaced by per-category checkRange above)
   const otrPriceIdr = Number(input.otrPriceIdr);
   if (!Number.isFinite(otrPriceIdr) || otrPriceIdr < 1000000) {
     errors.otrPriceIdr = "Harga OTR wajib berupa angka minimal Rp 1.000.000.";
@@ -250,6 +282,7 @@ export function validateEvModelInput(input: Partial<EvModelInput>): EvModelValid
   if (!Number.isFinite(dcChargerKw) || dcChargerKw < 0) {
     errors.dcChargerKw = "Daya DC charger tidak boleh negatif.";
   }
+  */
 
   const serviceCostPerKmIdr =
     input.serviceCostPerKmIdr !== undefined && input.serviceCostPerKmIdr !== ""

@@ -22,9 +22,26 @@ interface EvModel {
   promoLabel?: string;
 }
 
+interface EvIncentive {
+  id: string;
+  code: string;
+  name: string;
+  category: "TAX" | "CUSTOMS" | "INCENTIVE" | "SUBSIDY";
+  vehicleType: "Motor" | "Mobil" | "Semua";
+  valueType: "PERCENTAGE" | "FIXED_AMOUNT";
+  value: number;
+  calculationBasis: string;
+  validFrom: string;
+  validTo: string | null;
+  isActive: boolean;
+  description?: string;
+}
+
 export default function EvCatalogFilterPage() {
   const [models, setModels] = useState<EvModel[]>([]);
   const [loading, setLoading] = useState(true);
+  const [incentives, setIncentives] = useState<EvIncentive[]>([]);
+  const [selectedIncentiveId, setSelectedIncentiveId] = useState<string>("NONE");
 
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("Semua");
@@ -68,6 +85,54 @@ export default function EvCatalogFilterPage() {
   useEffect(() => {
     fetchFiltered();
   }, [fetchFiltered]);
+
+  useEffect(() => {
+    apiFetch<{ data: { evIncentives: EvIncentive[] } }>("/reference/bootstrap")
+      .then((res) => {
+        setIncentives(res?.data?.evIncentives || []);
+      })
+      .catch(() => {});
+  }, []);
+
+  function calculateNetPrice(model: EvModel) {
+    if (!model || selectedIncentiveId === "NONE") {
+      return {
+        originalPrice: model?.otrPriceIdr || 0,
+        discount: 0,
+        netPrice: model?.otrPriceIdr || 0,
+        appliedIncentive: null as EvIncentive | null,
+      };
+    }
+
+    let applied: EvIncentive | null = null;
+    const match = incentives.find((i) => i.id === selectedIncentiveId);
+    if (match && (match.vehicleType === model.category || match.vehicleType === "Semua")) {
+      applied = match;
+    }
+
+    if (!applied) {
+      return {
+        originalPrice: model.otrPriceIdr,
+        discount: 0,
+        netPrice: model.otrPriceIdr,
+        appliedIncentive: null as EvIncentive | null,
+      };
+    }
+
+    const discount =
+      applied.valueType === "FIXED_AMOUNT"
+        ? Math.min(model.otrPriceIdr, Number(applied.value))
+        : Math.round(model.otrPriceIdr * (Number(applied.value) / 100));
+
+    return {
+      originalPrice: model.otrPriceIdr,
+      discount,
+      netPrice: Math.max(0, model.otrPriceIdr - discount),
+      appliedIncentive: applied,
+    };
+  }
+
+  const selectedIncentiveObj = incentives.find((i) => i.id === selectedIncentiveId);
 
   const handleResetFilters = () => {
     setQ("");
@@ -278,9 +343,26 @@ export default function EvCatalogFilterPage() {
                       )}
                     </div>
                   </div>
-                  <p className="num font-heading text-xl font-extrabold text-[#2563EB]">
-                    Rp {(unitA.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
-                  </p>
+                  {(() => {
+                    const priceA = calculateNetPrice(unitA);
+                    return priceA.discount > 0 ? (
+                      <div className="text-right">
+                        <span className="text-[11px] text-slate-400 line-through">
+                          Rp {(unitA.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
+                        </span>
+                        <p className="num font-heading text-xl font-extrabold text-emerald-600">
+                          Rp {(priceA.netPrice / 1000000).toFixed(1).replace(".", ",")} jt
+                        </p>
+                        <span className="text-[10px] font-bold text-emerald-700">
+                          Hemat {formatRupiah(priceA.discount)}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="num font-heading text-xl font-extrabold text-[#2563EB]">
+                        Rp {(unitA.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
+                      </p>
+                    );
+                  })()}
                 </div>
 
                 <div className="mt-4">
@@ -327,9 +409,26 @@ export default function EvCatalogFilterPage() {
                       )}
                     </div>
                   </div>
-                  <p className="num font-heading text-xl font-extrabold text-[#2563EB]">
-                    Rp {(unitB.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
-                  </p>
+                  {(() => {
+                    const priceB = calculateNetPrice(unitB);
+                    return priceB.discount > 0 ? (
+                      <div className="text-right">
+                        <span className="text-[11px] text-slate-400 line-through">
+                          Rp {(unitB.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
+                        </span>
+                        <p className="num font-heading text-xl font-extrabold text-emerald-600">
+                          Rp {(priceB.netPrice / 1000000).toFixed(1).replace(".", ",")} jt
+                        </p>
+                        <span className="text-[10px] font-bold text-emerald-700">
+                          Hemat {formatRupiah(priceB.discount)}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="num font-heading text-xl font-extrabold text-[#2563EB]">
+                        Rp {(unitB.otrPriceIdr / 1000000).toFixed(1).replace(".", ",")} jt
+                      </p>
+                    );
+                  })()}
                 </div>
 
                 <div className="mt-4">
@@ -487,9 +586,41 @@ export default function EvCatalogFilterPage() {
                     </span>
                   </div>
 
-                  <p className="mt-2 num font-heading text-xl font-extrabold text-slate-900">
-                    {formatRupiah(m.otrPriceIdr)}
-                  </p>
+                  {(() => {
+                    const priceInfo = calculateNetPrice(m);
+                    return priceInfo.discount > 0 ? (
+                      <div className="mt-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs text-slate-400 line-through">
+                            {formatRupiah(priceInfo.originalPrice)}
+                          </span>
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Hemat {formatRupiah(priceInfo.discount)}
+                          </span>
+                        </div>
+                        <p className="num font-heading text-xl font-extrabold text-emerald-600">
+                          {formatRupiah(priceInfo.netPrice)}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                          <span className="text-[10px] font-semibold text-emerald-700">
+                            ✓ {priceInfo.appliedIncentive?.name}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2">
+                        <p className="num font-heading text-xl font-extrabold text-slate-900">
+                          {formatRupiah(m.otrPriceIdr)}
+                        </p>
+                        <span className="text-[10px] text-slate-400">Harga OTR Normal</span>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="mt-1.5 flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Bebas Pajak PKB/BBN-KB 0%
+                  </div>
 
                   <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center text-xs">
                     <div>
