@@ -12,12 +12,12 @@
   {
     "id": 2,
     "facilityId": 2,
-    "status": "Beroperasi",
+    "status": "Dalam Perbaikan",
     "notes": "Pemeliharaan berkala modul DC Fast 60 kW hingga pukul 18.00 WIB.",
     "updatedBy": "usr-mitra-01",
     "updatedByName": "Admin Mitra Ekosistem EV",
     "createdAt": "2026-12-11T04:30:00.000Z",
-    "updatedAt": "2026-12-13T09:13:01.035Z"
+    "updatedAt": "2026-12-11T04:30:00.000Z"
   },
   {
     "id": 3,
@@ -38,35 +38,5 @@
     "updatedByName": "Admin Mitra Energi Regional",
     "createdAt": "2026-12-12T01:00:00.000Z",
     "updatedAt": "2026-12-12T01:00:00.000Z"
-  },
-  {
-    "id": 5,
-    "facilityId": 4,
-    "status": "Beroperasi",
-    "notes": null,
-    "updatedBy": "usr-mitra-01",
-    "updatedByName": "Admin Mitra Ekosistem EV",
-    "createdAt": "2026-12-13T09:09:34.449Z",
-    "updatedAt": "2026-12-13T09:10:41.478Z"
-  },
-  {
-    "id": 6,
-    "facilityId": 3,
-    "status": "Beroperasi",
-    "notes": null,
-    "updatedBy": "usr-mitra-01",
-    "updatedByName": "Admin Mitra Ekosistem EV",
-    "createdAt": "2026-12-13T09:10:08.389Z",
-    "updatedAt": "2026-12-13T09:10:08.389Z"
-  },
-  {
-    "id": 7,
-    "facilityId": 7,
-    "status": "Beroperasi",
-    "notes": null,
-    "updatedBy": "usr-mitra-01",
-    "updatedByName": "Admin Mitra Ekosistem EV",
-    "createdAt": "2026-12-13T09:12:40.222Z",
-    "updatedAt": "2026-12-13T09:12:40.222Z"
   }
 ]

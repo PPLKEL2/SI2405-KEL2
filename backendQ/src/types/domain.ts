@@ -946,3 +946,38 @@ export interface CompiledPdfReport {
 
 
 
+
+// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV
+export type VehicleFinancingTenorMonths = 12 | 24 | 36 | 48 | 60;
+
+export interface VehicleFinancingInput {
+  vehiclePriceIdr: number;
+  downPaymentIdr: number;
+  tenorMonths: number;
+  /** Bunga flat per tahun dalam persen (opsional, default 7%). 0 = cicilan tanpa bunga. */
+  annualInterestRatePct?: number;
+  evModelId?: string;
+  evModelName?: string;
+}
+
+export interface VehicleFinancingResult {
+  evModelId?: string;
+  evModelName?: string;
+  vehiclePriceIdr: number;
+  downPaymentIdr: number;
+  downPaymentPercentage: number;
+  loanPrincipalIdr: number;
+  tenorMonths: number;
+  tenorYears: number;
+  annualInterestRatePct: number;
+  interestMethodLabel: string;
+  totalInterestIdr: number;
+  totalLoanPaymentIdr: number;
+  monthlyInstallmentIdr: number;
+  /** Dana awal yang harus disiapkan di muka (uang muka). */
+  initialFundsIdr: number;
+  /** Total seluruh pengeluaran: uang muka + total cicilan. */
+  totalPaidIdr: number;
+  assumptionLabel: string;
+  explanation: string;
+}

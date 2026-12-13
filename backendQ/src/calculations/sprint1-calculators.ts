@@ -21,12 +21,19 @@ import type {
   IceMaintenanceResult,
   MaintenanceComponentItem,
   MaintenanceComparisonData,
+  VehicleFinancingInput,
+  VehicleFinancingResult,
 } from "../types/domain.js";
 import {
   BATTERY_DEGRADATION_MODELS,
   BATTERY_REPLACEMENT_PRICE_PRESETS,
   ICE_VEHICLE_PRESETS,
   EV_MAINTENANCE_PRESETS,
+  FINANCING_DEFAULT_INTEREST_RATE_PCT,
+  FINANCING_MAX_INTEREST_RATE_PCT,
+  FINANCING_MAX_VEHICLE_PRICE_IDR,
+  FINANCING_MIN_VEHICLE_PRICE_IDR,
+  FINANCING_TENOR_OPTIONS_MONTHS,
 } from "../data/reference-presets.js";
 
 // PBI 01: Kalkulator Biaya BBM Kendaraan Konvensional
@@ -1207,5 +1214,118 @@ export function calculateBatteryReplacementCost(
   };
 }
 
+// PBI 16: Estimasi Kebutuhan Dana Awal & Cicilan Pembelian EV
 
+/**
+ * Parser angka ketat untuk input uang/persen. Mendukung "250000000", "250.000.000",
+ * "Rp 250.000.000" dan desimal koma ("7,5"). Menolak huruf, notasi ilmiah ("1e2") dan string kosong.
+ */
+function parseStrictNumber(raw: unknown): number {
+  if (raw === undefined || raw === null) return NaN;
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : NaN;
+  let text = String(raw).trim().replace(/^rp\.?\s*/i, "").replace(/\s+/g, "");
+  if (text === "") return NaN;
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) {
+    text = text.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d+(,\d+)?$/.test(text)) {
+    text = text.replace(",", ".");
+  } else if (!/^\d+(\.\d+)?$/.test(text)) {
+    return NaN;
+  }
+  return Number(text);
+}
 
+export function calculateVehicleFinancing(input: Partial<VehicleFinancingInput>): {
+  ok: boolean;
+  data?: VehicleFinancingResult;
+  errors?: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+  const formatIdr = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+
+  // Subtask 3: validasi harga kendaraan
+  const price = parseStrictNumber(input.vehiclePriceIdr);
+  if (input.vehiclePriceIdr === undefined || String(input.vehiclePriceIdr).trim() === "") {
+    errors.vehiclePriceIdr = "Harga kendaraan wajib diisi.";
+  } else if (!Number.isFinite(price)) {
+    errors.vehiclePriceIdr = "Harga kendaraan harus berupa angka (contoh: 250000000).";
+  } else if (price < FINANCING_MIN_VEHICLE_PRICE_IDR) {
+    errors.vehiclePriceIdr = `Harga kendaraan minimal ${formatIdr(FINANCING_MIN_VEHICLE_PRICE_IDR)}.`;
+  } else if (price > FINANCING_MAX_VEHICLE_PRICE_IDR) {
+    errors.vehiclePriceIdr = `Harga kendaraan maksimal ${formatIdr(FINANCING_MAX_VEHICLE_PRICE_IDR)}.`;
+  }
+
+  // Validasi uang muka (boleh 0, wajib lebih kecil dari harga kendaraan)
+  const downPayment = parseStrictNumber(input.downPaymentIdr);
+  if (input.downPaymentIdr === undefined || String(input.downPaymentIdr).trim() === "") {
+    errors.downPaymentIdr = "Uang muka wajib diisi (isi 0 jika tanpa uang muka).";
+  } else if (!Number.isFinite(downPayment)) {
+    errors.downPaymentIdr = "Uang muka harus berupa angka (contoh: 50000000).";
+  } else if (downPayment < 0) {
+    errors.downPaymentIdr = "Uang muka tidak boleh negatif.";
+  } else if (!errors.vehiclePriceIdr && downPayment >= price) {
+    errors.downPaymentIdr = "Uang muka harus lebih kecil dari harga kendaraan.";
+  }
+
+  // Validasi tenor (hanya pilihan yang tersedia)
+  const tenorRaw = parseStrictNumber(input.tenorMonths);
+  const tenorOptions = FINANCING_TENOR_OPTIONS_MONTHS as readonly number[];
+  if (input.tenorMonths === undefined || String(input.tenorMonths).trim() === "") {
+    errors.tenorMonths = "Tenor pembayaran wajib dipilih.";
+  } else if (!Number.isFinite(tenorRaw) || !tenorOptions.includes(tenorRaw)) {
+    errors.tenorMonths = `Tenor harus salah satu dari: ${tenorOptions.join(", ")} bulan.`;
+  }
+
+  // Validasi bunga (opsional)
+  let ratePct = FINANCING_DEFAULT_INTEREST_RATE_PCT;
+  const rateProvided =
+    input.annualInterestRatePct !== undefined && String(input.annualInterestRatePct).trim() !== "";
+  if (rateProvided) {
+    ratePct = parseStrictNumber(input.annualInterestRatePct);
+    if (!Number.isFinite(ratePct) || ratePct < 0 || ratePct > FINANCING_MAX_INTEREST_RATE_PCT) {
+      errors.annualInterestRatePct = `Bunga per tahun harus berupa angka 0 sampai ${FINANCING_MAX_INTEREST_RATE_PCT}%.`;
+    }
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  // Subtask 4: perhitungan estimasi cicilan (bunga flat)
+  const tenorMonths = tenorRaw;
+  const tenorYears = tenorMonths / 12;
+  const principal = Math.round(price) - Math.round(downPayment);
+  const interestTotalRaw = principal * (ratePct / 100) * tenorYears;
+  const monthlyInstallmentIdr = Math.ceil((principal + interestTotalRaw) / tenorMonths);
+  const totalLoanPaymentIdr = monthlyInstallmentIdr * tenorMonths;
+  const totalInterestIdr = totalLoanPaymentIdr - principal;
+  const downPaymentIdr = Math.round(downPayment);
+  const vehiclePriceIdr = Math.round(price);
+  const totalPaidIdr = downPaymentIdr + totalLoanPaymentIdr;
+  const downPaymentPercentage = Number(((downPaymentIdr / vehiclePriceIdr) * 100).toFixed(1));
+  const evModelName = input.evModelName?.trim() || undefined;
+
+  return {
+    ok: true,
+    data: {
+      evModelId: input.evModelId ? String(input.evModelId) : undefined,
+      evModelName,
+      vehiclePriceIdr,
+      downPaymentIdr,
+      downPaymentPercentage,
+      loanPrincipalIdr: principal,
+      tenorMonths,
+      tenorYears: Number(tenorYears.toFixed(2)),
+      annualInterestRatePct: Number(ratePct.toFixed(2)),
+      interestMethodLabel: "Bunga flat per tahun",
+      totalInterestIdr,
+      totalLoanPaymentIdr,
+      monthlyInstallmentIdr,
+      initialFundsIdr: downPaymentIdr,
+      totalPaidIdr,
+      assumptionLabel:
+        "Estimasi menggunakan bunga flat dan belum termasuk biaya administrasi, asuransi, pajak, atau biaya lain dari lembaga pembiayaan.",
+      explanation: `Dana awal yang perlu disiapkan ${formatIdr(downPaymentIdr)} (${downPaymentPercentage}% dari harga). Sisa pembiayaan ${formatIdr(principal)} dicicil ${tenorMonths} bulan dengan bunga flat ${Number(ratePct.toFixed(2))}% per tahun, sehingga estimasi cicilan ${formatIdr(monthlyInstallmentIdr)} per bulan.`,
+    },
+  };
+}
