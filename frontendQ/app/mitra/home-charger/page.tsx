@@ -223,15 +223,15 @@ export default function MitraHomeChargerPage() {
             <strong className="text-slate-700">
               {user?.organizationName || user?.name || "Mitra"}
             </strong>
-            . Produk aktif otomatis muncul sebagai pilihan daya di Home Charging Planner (PBI 19).
+            . Produk aktif otomatis muncul sebagai pilihan daya di halaman Charging Rumah.
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700">
+          <span className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700">
             Total: <strong className="num">{items.length}</strong>
           </span>
-          <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700">
-            Aktif di PBI 19: <strong className="num">{activeCount}</strong>
+          <span className="whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700">
+            Aktif di Charging Rumah: <strong className="num">{activeCount}</strong>
           </span>
         </div>
       </div>
@@ -239,7 +239,10 @@ export default function MitraHomeChargerPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Form Tambah / Ubah Home Charger (KEL2-221) */}
         <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div
+            data-testid="hc-form-card"
+            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          >
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-slate-900">
                 {editingId ? "Ubah Produk Home Charger" : "Tambah Produk Home Charger"}
@@ -408,12 +411,12 @@ export default function MitraHomeChargerPage() {
                   className="h-4 w-4 rounded border-slate-300 text-[#1E40AF]"
                 />
                 <label htmlFor="hc-active-check" className="text-xs font-semibold text-slate-700">
-                  Aktif (tersedia sebagai pilihan di Home Charging Planner PBI 19)
+                  Aktif (tersedia sebagai pilihan di halaman Charging Rumah)
                 </label>
               </div>
 
               <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-                Harga perangkat hanya ditampilkan sebagai informasi referensi di simulasi PBI 19 (tanpa transaksi pembelian atau biaya instalasi).
+                Harga perangkat hanya ditampilkan sebagai informasi referensi di simulasi Charging Rumah (tanpa transaksi pembelian atau biaya instalasi).
               </p>
 
               <div className="flex gap-2 pt-2">
@@ -465,7 +468,7 @@ export default function MitraHomeChargerPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table data-testid="hc-list-table" className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
                     <tr>
                       <th className="px-4 py-3">Produk</th>
@@ -510,6 +513,7 @@ export default function MitraHomeChargerPage() {
                         <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                           <button
                             type="button"
+                            data-testid={`hc-detail-btn-${item.id}`}
                             onClick={() => setSelectedDetail(item)}
                             className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                           >
@@ -517,6 +521,7 @@ export default function MitraHomeChargerPage() {
                           </button>
                           <button
                             type="button"
+                            data-testid={`hc-edit-btn-${item.id}`}
                             onClick={() => handleEdit(item)}
                             className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#1E40AF] hover:bg-blue-100"
                           >
@@ -524,6 +529,7 @@ export default function MitraHomeChargerPage() {
                           </button>
                           <button
                             type="button"
+                            data-testid={`hc-toggle-btn-${item.id}`}
                             onClick={() => handleToggleStatus(item)}
                             className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
                           >
@@ -531,6 +537,7 @@ export default function MitraHomeChargerPage() {
                           </button>
                           <button
                             type="button"
+                            data-testid={`hc-delete-btn-${item.id}`}
                             onClick={() => handleDelete(item)}
                             className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
                           >
@@ -561,6 +568,7 @@ export default function MitraHomeChargerPage() {
                 </div>
                 <button
                   type="button"
+                  data-testid="hc-detail-close-btn"
                   onClick={() => setSelectedDetail(null)}
                   className="text-xs font-semibold text-slate-400 hover:text-slate-700"
                 >
@@ -597,7 +605,7 @@ export default function MitraHomeChargerPage() {
                 <div>
                   <dt className="text-slate-500">Status</dt>
                   <dd className="mt-0.5 font-bold text-slate-900">
-                    {selectedDetail.isActive ? "Aktif (Tampil di PBI 19)" : "Nonaktif"}
+                    {selectedDetail.isActive ? "Aktif (Tampil di Charging Rumah)" : "Nonaktif"}
                   </dd>
                 </div>
                 <div>
