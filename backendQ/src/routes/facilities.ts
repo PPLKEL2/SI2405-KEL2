@@ -6,7 +6,6 @@ import {
   formatDurationLabel,
 } from "../calculations/sprint1-calculators.js";
 import { facilityRepository } from "../storage/facility-repository.js";
-import { facilityOperationalStatusRepository } from "../storage/facility-operational-status-repository.js";
 import { evModelRepository } from "../storage/ev-model-repository.js";
 import type { FacilityServiceType } from "../types/domain.js";
 
@@ -124,11 +123,7 @@ facilitiesRouter.get("/facilities/:id", (req: Request, res: Response) => {
   }
   res.json({
     success: true,
-    data: {
-      ...item,
-      operationalStatus:
-        facilityOperationalStatusRepository.getPublicByFacilityId(item.id),
-    },
+    data: item,
   });
 });
 
@@ -137,10 +132,7 @@ facilitiesRouter.post(
   "/facilities",
   requireRole("MITRA"),
   (req: Request, res: Response) => {
-    const result = facilityRepository.createFacility(
-      req.body ?? {},
-      req.authSession?.userId
-    );
+    const result = facilityRepository.createFacility(req.body ?? {});
     if (!result.ok || !result.data) {
       const firstErr =
         Object.values(result.errors ?? {})[0] || "Data lokasi fasilitas tidak valid.";

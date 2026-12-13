@@ -1,12 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import {
-  escapeHtml,
-  formatOperationalStatusTimestamp,
-  getOperationalStatusPresentation,
-  type PublicFacilityOperationalStatus,
-} from "@/lib/operational-status";
 
 export interface MapFacilityMarker {
   id: number;
@@ -21,7 +15,6 @@ export interface MapFacilityMarker {
   powerSpec: string;
   operator: string;
   active: boolean;
-  operationalStatus?: PublicFacilityOperationalStatus | null;
 }
 
 interface InteractiveLeafletMapProps {
@@ -32,7 +25,6 @@ interface InteractiveLeafletMapProps {
   routeCoordinates?: [number, number][] | null;
   onMapClick?: (lat: number, lon: number) => void;
   heightClassName?: string;
-  showOperationalStatusInPopup?: boolean;
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -49,7 +41,6 @@ export default function InteractiveLeafletMap({
   routeCoordinates,
   onMapClick,
   heightClassName = "h-[480px]",
-  showOperationalStatusInPopup = true,
 }: InteractiveLeafletMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
@@ -141,50 +132,12 @@ export default function InteractiveLeafletMap({
         fillOpacity: 0.92,
       });
 
-      const opStatus = fac.operationalStatus ?? null;
-      const opMeta = getOperationalStatusPresentation(opStatus?.status);
-      const opUpdatedLabel = opStatus
-        ? formatOperationalStatusTimestamp(opStatus.updatedAt)
-        : null;
-
-      const statusPopupHtml = showOperationalStatusInPopup
-        ? `<div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0;">
-            <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: ${opMeta.popupBgHex}; border: 1px solid ${opMeta.popupBorderHex}; color: ${opMeta.popupTextHex};">
-              <span style="width: 6px; height: 6px; border-radius: 9999px; background: ${opMeta.popupDotHex}; display: inline-block;"></span>
-              ${escapeHtml(opMeta.label)}
-            </span>
-            ${
-              opUpdatedLabel
-                ? `<div style="font-size: 10px; color: #64748B; margin-top: 4px;">Diperbarui: ${escapeHtml(
-                    opUpdatedLabel
-                  )}</div>`
-                : ""
-            }
-            ${
-              opStatus?.notes
-                ? `<div style="font-size: 11px; color: #334155; margin-top: 3px;">Catatan: ${escapeHtml(
-                    opStatus.notes
-                  )}</div>`
-                : ""
-            }
-          </div>`
-        : "";
-
       marker.bindPopup(
-        `<div style="font-family: Inter, sans-serif; min-width: 210px;">
-          <div style="font-size: 11px; font-weight: 700; color: ${color}; text-transform: uppercase;">${escapeHtml(
-            fac.category
-          )} • ${escapeHtml(fac.city)}</div>
-          <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin-top: 2px;">${escapeHtml(
-            fac.name
-          )}</div>
-          <div style="font-size: 11px; color: #475569; margin-top: 3px;">${escapeHtml(
-            fac.address
-          )}</div>
-          <div style="font-size: 11px; color: #334155; margin-top: 4px;"><strong>Jam:</strong> ${escapeHtml(
-            fac.operatingHours
-          )}</div>
-          ${statusPopupHtml}
+        `<div style="font-family: Inter, sans-serif; min-width: 190px;">
+          <div style="font-size: 11px; font-weight: 700; color: ${color}; text-transform: uppercase;">${fac.category} • ${fac.city}</div>
+          <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin-top: 2px;">${fac.name}</div>
+          <div style="font-size: 11px; color: #475569; margin-top: 3px;">${fac.address}</div>
+          <div style="font-size: 11px; color: #334155; margin-top: 4px;"><strong>Jam:</strong> ${fac.operatingHours}</div>
         </div>`
       );
 
@@ -266,13 +219,7 @@ export default function InteractiveLeafletMap({
         mapRef.current?.invalidateSize();
       }, 100);
     }
-  }, [
-    facilities,
-    selectedFacilityId,
-    originCoords,
-    routeCoordinates,
-    showOperationalStatusInPopup,
-  ]);
+  }, [facilities, selectedFacilityId, originCoords, routeCoordinates]);
 
   return (
     <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">

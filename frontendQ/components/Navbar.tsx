@@ -14,24 +14,17 @@ export function Navbar() {
     return null;
   }
 
-  const isLandingPage = pathname === "/";
-
   const publicNavLinks = [
     { label: "Kalkulator BBM", href: "/kalkulator/bbm" },
     { label: "Perawatan", href: "/kalkulator/perawatan" },
     { label: "Energi EV", href: "/kalkulator/energi-ev" },
     { label: "Charging Rumah", href: "/kalkulator/charging-rumah" },
     { label: "Jarak Tempuh", href: "/kalkulator/baterai-ev" },
-    { label: "Degradasi Baterai", href: "/kalkulator/degradasi-baterai" },
-    { label: "Ganti Baterai", href: "/kalkulator/penggantian-baterai" },
     { label: "Bandingkan", href: "/kalkulator/komparasi-biaya" },
-    { label: "TCO", href: "/kalkulator/tco" },
-    { label: "Balik Modal", href: "/kalkulator/balik-modal" },
     { label: "Cicilan EV", href: "/kalkulator/cicilan-ev" },
     { label: "Katalog EV", href: "/katalog" },
     { label: "Peta Fasilitas", href: "/fasilitas/peta" },
     { label: "Konsultasi", href: "/konsultasi" },
-    { label: "Laporan PDF", href: "/laporan" },
   ];
 
   const roleNavLinks =
@@ -61,9 +54,8 @@ export function Navbar() {
       : null;
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="flex h-16 w-full items-center justify-between gap-4 px-5 lg:px-8">
-        {/* Logo (Rata Kiri, sejajar dengan Sidebar) */}
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-5 lg:px-8 2xl:max-w-none">
         <Link
           href="/"
           className="inline-flex shrink-0 items-center gap-2.5 font-heading text-[19px] font-extrabold tracking-tight text-slate-900"
@@ -88,9 +80,8 @@ export function Navbar() {
           </span>
         </Link>
 
-        {/* Desktop Navigation Links (Rata Tengah & Satu Baris) */}
         <nav
-          className="hidden flex-1 items-center justify-center gap-1 lg:flex xl:gap-1.5"
+          className="hidden flex-1 items-center justify-center gap-1 2xl:flex 2xl:gap-1.5"
           aria-label="Menu navigasi"
         >
           {roleNavLinks.map((link) => {
@@ -111,7 +102,6 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Right CTA / User Status (Rata Kanan) */}
         <div className="flex shrink-0 items-center gap-3">
           {user ? (
             <div className="flex items-center gap-3">
@@ -130,7 +120,6 @@ export function Navbar() {
                 <p className="text-[11px] text-slate-500">{user.city || user.email}</p>
               </div>
 
-              {/* Avatar circle */}
               <div className="grid h-9 w-9 place-items-center rounded-full bg-[#2563EB] text-xs font-bold text-white shadow-xs">
                 {user.name
                   ? user.name
@@ -167,19 +156,27 @@ export function Navbar() {
               </button>
             </div>
           ) : (
-            <Link
-              href="/login"
-              data-testid="nav-login-link"
-              className="inline-flex h-9 items-center justify-center rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
-            >
-              Masuk
-            </Link>
+            <>
+              <Link
+                href="/register"
+                data-testid="nav-register-link"
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB]"
+              >
+                Daftar
+              </Link>
+              <Link
+                href="/login"
+                data-testid="nav-login-link"
+                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+              >
+                Masuk
+              </Link>
+            </>
           )}
 
-          {/* Mobile hamburger */}
           <button
             type="button"
-            className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
+            className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 2xl:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Buka menu"
           >
@@ -201,9 +198,8 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-5 pb-5 pt-3 lg:hidden">
+        <div className="border-t border-slate-200 bg-white px-5 pb-5 pt-3 2xl:hidden">
           <div className="space-y-1">
             {roleNavLinks.map((link) => (
               <Link
@@ -241,14 +237,24 @@ export function Navbar() {
                 </button>
               </div>
             ) : (
-              <Link
-                href="/login"
-                data-testid="nav-login-link"
-                onClick={() => setMobileOpen(false)}
-                className="block w-full rounded-xl bg-[#2563EB] py-2 text-center text-xs font-bold text-white"
-              >
-                Masuk ke Akun
-              </Link>
+              <div className="space-y-2">
+                <Link
+                  href="/register"
+                  data-testid="nav-register-link-mobile"
+                  onClick={() => setMobileOpen(false)}
+                  className="block w-full rounded-xl border border-slate-200 bg-white py-2 text-center text-xs font-bold text-slate-700"
+                >
+                  Daftar Akun Baru
+                </Link>
+                <Link
+                  href="/login"
+                  data-testid="nav-login-link"
+                  onClick={() => setMobileOpen(false)}
+                  className="block w-full rounded-xl bg-[#2563EB] py-2 text-center text-xs font-bold text-white"
+                >
+                  Masuk ke Akun
+                </Link>
+              </div>
             )}
           </div>
         </div>

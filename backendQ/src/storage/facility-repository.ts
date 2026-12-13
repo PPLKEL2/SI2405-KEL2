@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -8,9 +9,7 @@ import type {
   FacilityServiceTariff,
   FacilityServiceTariffInput,
   FacilityServiceType,
-  PublicFacilityOperationalStatus,
 } from "../types/domain.js";
-import { facilityOperationalStatusRepository } from "./facility-operational-status-repository.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,7 +36,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "(021) 3455000",
     powerSpec: "DC Ultra Fast 200 kW · CCS2 & CHAdeMO · AC 22 kW",
     operator: "PLN",
-    ownerMitraId: "usr-mitra-01",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -54,7 +52,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "(021) 72781000",
     powerSpec: "DC Fast 60 kW · AC Type 2 22 kW (4 Slot)",
     operator: "Starvo / Mitra Mall",
-    ownerMitraId: "usr-mitra-01",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -71,7 +68,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "0811-8899-771",
     powerSpec: "Kabinet Swap 12 Slot Baterai 72V (Motor Listrik)",
     operator: "Swap Energi Indonesia",
-    ownerMitraId: "usr-mitra-01",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -88,7 +84,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "(021) 5150888",
     powerSpec: "Showroom Mobil & Motor Listrik · Test Drive · Bengkel Resmi",
     operator: "Nusantara EV Hub",
-    ownerMitraId: "usr-mitra-01",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -105,7 +100,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "(022) 5202424",
     powerSpec: "DC Fast 50 kW · CCS2 · AC Type 2 22 kW",
     operator: "PLN UID Jawa Barat",
-    ownerMitraId: "usr-mitra-02",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -122,7 +116,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "0812-2334-4556",
     powerSpec: "Kabinet Swap 8 Slot Baterai Motor Listrik",
     operator: "Mitra Swap Jabar",
-    ownerMitraId: "usr-mitra-02",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -139,7 +132,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "(022) 4230999",
     powerSpec: "Dealer Resmi Motor & Mobil Listrik · Layanan Purnajual",
     operator: "Nusantara EV Hub",
-    ownerMitraId: "usr-mitra-01",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -156,7 +148,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "(031) 5340651",
     powerSpec: "DC Ultra Fast 100 kW · CCS2 · AC 22 kW",
     operator: "PLN UID Jawa Timur",
-    ownerMitraId: "usr-mitra-02",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -173,7 +164,6 @@ export const DEFAULT_FACILITIES: EvFacility[] = [
     contact: "0813-3000-8899",
     powerSpec: "Kabinet Swap 10 Slot Baterai Motor Listrik",
     operator: "Swap Energi Jatim",
-    ownerMitraId: "usr-mitra-02",
     active: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -259,7 +249,6 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
   sanitized?: Omit<EvFacility, "id" | "createdAt" | "updatedAt">;
 } {
   const errors: Record<string, string> = {};
-
   const name = String(input.name ?? "").trim();
   const category = String(input.category ?? "").trim() as FacilityCategory;
   const city = String(input.city ?? "").trim() || "Jakarta";
@@ -273,46 +262,11 @@ export function validateFacilityInput(input: Partial<EvFacilityInput>): {
   }
   if (!address) errors.address = "Alamat fasilitas wajib diisi.";
   if (!operatingHours) errors.operatingHours = "Jam operasional wajib diisi.";
-  /* Legacy contact/lat/lon validation (replaced below)
-  if (!contact) errors.contact = "Kontak fasilitas wajib diisi.";
-  else if (!/^(?=.*\d)[0-9+()\-/\s]+$/.test(contact)) {
+  if (!contact) {
+    errors.contact = "Kontak fasilitas wajib diisi.";
+  } else if (!/^(?=.*\d)[0-9+()\-/\s]+$/.test(contact)) {
     errors.contact =
       "Kontak fasilitas hanya boleh berisi angka dan format telepon yang valid.";
-  }
-
-  const latitude = Number(input.latitude);
-  const longitude = Number(input.longitude);
-
-  if (
-    input.latitude === undefined ||
-    input.latitude === "" ||
-    !Number.isFinite(latitude) ||
-    latitude < -90 ||
-    latitude > 90
-  ) {
-    errors.latitude = "Latitude harus berupa angka antara -90 s.d. 90.";
-  }
-
-  if (
-    input.longitude === undefined ||
-    input.longitude === "" ||
-    !Number.isFinite(longitude) ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
-    errors.longitude = "Longitude harus berupa angka antara -180 s.d. 180.";
-  }
-  */
-
-  const digitCount = (contact.match(/\d/g) || []).length;
-  if (!contact) {
-    errors.contact = "Kontak layanan fasilitas wajib diisi.";
-  } else if (/[a-zA-Z]/.test(contact) || !/^(?=.*\d)[0-9+()\-/\s.]+$/.test(contact)) {
-    errors.contact =
-      "Kontak layanan tidak valid: hanya boleh berisi angka dan simbol telepon (+, -, (), /), tidak boleh berisi huruf.";
-  } else if (digitCount < 3 || digitCount > 20) {
-    errors.contact =
-      "Kontak layanan harus memiliki minimal 3 digit dan maksimal 20 digit angka.";
   }
 
   const rawLatStr =
@@ -398,24 +352,11 @@ class FacilityRepository {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
 
-    if (fs.existsSync(FACILITIES_FILE)) {
+    if (dataStore.exists(FACILITIES_FILE)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(FACILITIES_FILE, "utf-8"));
+        const parsed = JSON.parse(dataStore.read(FACILITIES_FILE));
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const defaultOwnerById = new Map(
-            DEFAULT_FACILITIES.map((df) => [df.id, df.ownerMitraId])
-          );
-          let backfilled = false;
-          this.facilities = parsed.map((item: EvFacility) => {
-            if (!item.ownerMitraId && defaultOwnerById.has(item.id)) {
-              backfilled = true;
-              return { ...item, ownerMitraId: defaultOwnerById.get(item.id) };
-            }
-            return item;
-          });
-          if (backfilled) {
-            this.saveFacilities();
-          }
+          this.facilities = parsed;
         }
       } catch {
         // fallback
@@ -426,9 +367,9 @@ class FacilityRepository {
       this.saveFacilities();
     }
 
-    if (fs.existsSync(SERVICE_TARIFFS_FILE)) {
+    if (dataStore.exists(SERVICE_TARIFFS_FILE)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(SERVICE_TARIFFS_FILE, "utf-8"));
+        const parsed = JSON.parse(dataStore.read(SERVICE_TARIFFS_FILE));
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.serviceTariffs = parsed;
         }
@@ -445,15 +386,11 @@ class FacilityRepository {
   }
 
   private saveFacilities(): void {
-    fs.writeFileSync(FACILITIES_FILE, JSON.stringify(this.facilities, null, 2), "utf-8");
+    dataStore.write(FACILITIES_FILE, JSON.stringify(this.facilities, null, 2));
   }
 
   private saveServiceTariffs(): void {
-    fs.writeFileSync(
-      SERVICE_TARIFFS_FILE,
-      JSON.stringify(this.serviceTariffs, null, 2),
-      "utf-8"
-    );
+    dataStore.write(SERVICE_TARIFFS_FILE, JSON.stringify(this.serviceTariffs, null, 2));
   }
 
   public listFacilities(filters: {
@@ -461,10 +398,7 @@ class FacilityRepository {
     city?: string;
     q?: string;
     activeOnly?: boolean;
-  } = {}): (EvFacility & {
-    activeTariff?: FacilityServiceTariff | null;
-    operationalStatus?: PublicFacilityOperationalStatus | null;
-  })[] {
+  } = {}): (EvFacility & { activeTariff?: FacilityServiceTariff | null })[] {
     this.ensureInitialized();
     const today = new Date().toISOString().slice(0, 10);
 
@@ -502,21 +436,11 @@ class FacilityRepository {
         const activeTariff = serviceType
           ? this.getActiveServiceTariff(f.id, serviceType, today)
           : null;
-        const operationalStatus =
-          facilityOperationalStatusRepository.getPublicByFacilityId(f.id);
         return {
           ...f,
           activeTariff,
-          operationalStatus,
         };
       });
-  }
-
-  public listFacilitiesByOwnerMitra(ownerMitraId: string): EvFacility[] {
-    this.ensureInitialized();
-    return this.facilities
-      .filter((f) => f.ownerMitraId === ownerMitraId)
-      .map((f) => ({ ...f }));
   }
 
   public getFacilityById(id: number): EvFacility | undefined {
@@ -524,10 +448,7 @@ class FacilityRepository {
     return this.facilities.find((f) => f.id === id);
   }
 
-  public createFacility(
-    input: EvFacilityInput,
-    ownerMitraId?: string
-  ): {
+  public createFacility(input: EvFacilityInput): {
     ok: boolean;
     data?: EvFacility;
     errors?: Record<string, string>;
@@ -544,7 +465,6 @@ class FacilityRepository {
     const created: EvFacility = {
       id: nextId,
       ...validation.sanitized,
-      ...(ownerMitraId ? { ownerMitraId } : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -711,12 +631,6 @@ class FacilityRepository {
       errors.unit = `Satuan untuk ${serviceType} harus berupa ${unit}.`;
     }
 
-    /* Legacy priceIdr validation (replaced below)
-    const priceIdr = Number(input.priceIdr);
-    if (!Number.isFinite(priceIdr) || priceIdr <= 0) {
-      errors.priceIdr = "Nilai tarif layanan harus berupa angka positif (> 0).";
-    }
-    */
     const rawPriceStr =
       input.priceIdr === undefined || input.priceIdr === null
         ? ""

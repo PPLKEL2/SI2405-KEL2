@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiHttpError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -80,7 +81,7 @@ export default function LoginPage() {
             <p className="mt-1 text-[11px] text-slate-500">
               Klik peran di bawah untuk mengisi email akun demo, lalu masukkan password demo:
             </p>
-            <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3.5 grid gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 data-testid="demo-user-btn"
@@ -102,24 +103,10 @@ export default function LoginPage() {
                 className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-[#2563EB] hover:bg-blue-50"
               >
                 <span className="block text-xs font-extrabold text-slate-900">
-                  Admin Mitra (Nusantara EV Hub)
+                  Admin Mitra
                 </span>
                 <span className="mt-0.5 block truncate text-[10px] text-slate-500">
                   mitra@mobilitiq.id
-                </span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="demo-mitra2-btn"
-                onClick={() => selectDemoEmail("mitra2@mobilitiq.id")}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-[#2563EB] hover:bg-blue-50"
-              >
-                <span className="block text-xs font-extrabold text-slate-900">
-                  Admin Mitra 2 (Jabar-Jatim)
-                </span>
-                <span className="mt-0.5 block truncate text-[10px] text-slate-500">
-                  mitra2@mobilitiq.id
                 </span>
               </button>
 
@@ -244,6 +231,17 @@ export default function LoginPage() {
               {loading ? "Memverifikasi..." : "Lanjutkan dengan Email"}
             </button>
           </form>
+
+          <p className="mt-5 text-center text-xs text-slate-500">
+            Belum punya akun?{" "}
+            <Link
+              href="/register"
+              data-testid="login-register-link"
+              className="font-bold text-[#2563EB] hover:underline"
+            >
+              Daftar sekarang
+            </Link>
+          </p>
 
           {/* Green Reassurance (Figma F04) */}
           <div className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs font-semibold text-emerald-700">

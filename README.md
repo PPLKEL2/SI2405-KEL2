@@ -225,3 +225,7 @@ Pastikan server backend (`4000`) dan frontend (`3000`) sedang berjalan, lalu jal
 ```bash
 python tests/e2e_selenium.py
 ```
+
+
+## Database (Supabase)
+Data dapat disimpan di Supabase (PostgreSQL). Langkah lengkap ada di [`docs/SUPABASE.md`](docs/SUPABASE.md); skema tabel di [`supabase/schema.sql`](supabase/schema.sql). Tanpa konfigurasi Supabase, aplikasi tetap memakai file JSON lokal.

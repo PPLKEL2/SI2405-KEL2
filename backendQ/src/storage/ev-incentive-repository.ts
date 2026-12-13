@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -199,9 +200,9 @@ class EvIncentiveRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (fs.existsSync(INCENTIVES_FILE)) {
+    if (dataStore.exists(INCENTIVES_FILE)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(INCENTIVES_FILE, "utf-8"));
+        const parsed = JSON.parse(dataStore.read(INCENTIVES_FILE));
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.policies = parsed;
           this.initialized = true;
@@ -217,7 +218,7 @@ class EvIncentiveRepository {
   }
 
   private saveToFile(): void {
-    fs.writeFileSync(INCENTIVES_FILE, JSON.stringify(this.policies, null, 2), "utf-8");
+    dataStore.write(INCENTIVES_FILE, JSON.stringify(this.policies, null, 2));
   }
 
   public getAllPolicies(): EvIncentivePolicy[] {

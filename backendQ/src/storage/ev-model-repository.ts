@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dataStore } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { EvModel, EvModelInput, VehicleCategory } from "../types/domain.js";
@@ -238,51 +239,6 @@ export function validateEvModelInput(input: Partial<EvModelInput>): EvModelValid
 
   const dcBlank = input.dcChargerKw === undefined || input.dcChargerKw === "";
   const dcChargerKw = dcBlank ? 0 : checkRange("dcChargerKw", input.dcChargerKw);
-  /* Legacy global validation (replaced by per-category checkRange above)
-  const otrPriceIdr = Number(input.otrPriceIdr);
-  if (!Number.isFinite(otrPriceIdr) || otrPriceIdr < 1000000) {
-    errors.otrPriceIdr = "Harga OTR wajib berupa angka minimal Rp 1.000.000.";
-  }
-
-  const batteryKwh = Number(input.batteryKwh);
-  if (!Number.isFinite(batteryKwh) || batteryKwh <= 0 || batteryKwh > 300) {
-    errors.batteryKwh = "Kapasitas baterai wajib berupa angka antara 0,1 s.d. 300 kWh.";
-  }
-
-  const consumptionKwh100km = Number(input.consumptionKwh100km);
-  if (
-    !Number.isFinite(consumptionKwh100km) ||
-    consumptionKwh100km <= 0 ||
-    consumptionKwh100km > 100
-  ) {
-    errors.consumptionKwh100km =
-      "Konsumsi energi wajib berupa angka antara 0,1 s.d. 100 kWh/100km.";
-  }
-
-  const wltpRangeKm = Number(input.wltpRangeKm);
-  if (!Number.isFinite(wltpRangeKm) || wltpRangeKm <= 0 || wltpRangeKm > 2000) {
-    errors.wltpRangeKm = "Estimasi jarak tempuh wajib berupa angka antara 1 s.d. 2.000 km.";
-  }
-
-  const motorPowerKw = Number(input.motorPowerKw);
-  if (!Number.isFinite(motorPowerKw) || motorPowerKw <= 0 || motorPowerKw > 1500) {
-    errors.motorPowerKw = "Daya motor wajib berupa angka lebih besar dari 0 kW.";
-  }
-
-  const acChargerKw = input.acChargerKw !== undefined && input.acChargerKw !== ""
-    ? Number(input.acChargerKw)
-    : category === "Mobil" ? 7.0 : 0.8;
-  if (!Number.isFinite(acChargerKw) || acChargerKw < 0) {
-    errors.acChargerKw = "Daya AC charger tidak boleh negatif.";
-  }
-
-  const dcChargerKw = input.dcChargerKw !== undefined && input.dcChargerKw !== ""
-    ? Number(input.dcChargerKw)
-    : 0;
-  if (!Number.isFinite(dcChargerKw) || dcChargerKw < 0) {
-    errors.dcChargerKw = "Daya DC charger tidak boleh negatif.";
-  }
-  */
 
   const serviceCostPerKmIdr =
     input.serviceCostPerKmIdr !== undefined && input.serviceCostPerKmIdr !== ""
@@ -342,9 +298,9 @@ class EvModelRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (fs.existsSync(EV_MODELS_FILE)) {
+    if (dataStore.exists(EV_MODELS_FILE)) {
       try {
-        const raw = fs.readFileSync(EV_MODELS_FILE, "utf-8");
+        const raw = dataStore.read(EV_MODELS_FILE);
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.models = parsed;
@@ -364,7 +320,7 @@ class EvModelRepository {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(EV_MODELS_FILE, JSON.stringify(this.models, null, 2), "utf-8");
+    dataStore.write(EV_MODELS_FILE, JSON.stringify(this.models, null, 2));
   }
 
   public list(filters: EvModelFilterOptions = {}): EvModel[] {

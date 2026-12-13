@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import InteractiveLeafletMap, {
   type MapFacilityMarker,
 } from "@/components/InteractiveLeafletMap";
-import FacilityOperationalStatusManager from "@/components/mitra/FacilityOperationalStatusManager";
 import { apiFetch } from "@/lib/api";
 
 const INITIAL_FACILITY_FORM = {
@@ -30,7 +29,6 @@ export default function MitraFasilitasPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [statusRefreshKey, setStatusRefreshKey] = useState(0);
 
   async function fetchFacilities() {
     setLoading(true);
@@ -163,7 +161,6 @@ export default function MitraFasilitasPage() {
 
       resetForm();
       await fetchFacilities();
-      setStatusRefreshKey((prev) => prev + 1);
     } catch (err: any) {
       setErrorMsg(err?.message || "Gagal menyimpan lokasi fasilitas EV.");
       if (err?.errors) {
@@ -184,7 +181,6 @@ export default function MitraFasilitasPage() {
       });
       setSuccessMsg(res?.message || "Status lokasi fasilitas diperbarui.");
       await fetchFacilities();
-      setStatusRefreshKey((prev) => prev + 1);
     } catch (err: any) {
       setErrorMsg(err?.message || "Gagal memperbarui status fasilitas.");
     }
@@ -207,33 +203,13 @@ export default function MitraFasilitasPage() {
         resetForm();
       }
       await fetchFacilities();
-      setStatusRefreshKey((prev) => prev + 1);
     } catch (err: any) {
       setErrorMsg(err?.message || "Gagal menghapus lokasi fasilitas.");
     }
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-4 shadow-sm">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-            Showroom &amp; Fasilitas EV
-          </h1>
-          <p className="mt-0.5 text-xs text-slate-600">
-            Kelola data lokasi fasilitas EV serta perbarui status operasional
-            fasilitas yang Anda kelola.
-          </p>
-        </div>
-        <a
-          href="#status-operasional-fasilitas"
-          className="inline-flex items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#1E40AF] hover:bg-blue-100 transition"
-        >
-          Kelola Status Operasional &darr;
-        </a>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Kolom Form Tambah / Ubah Lokasi Fasilitas */}
       <div className="lg:col-span-5">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -514,7 +490,6 @@ export default function MitraFasilitasPage() {
               }))
             }
             heightClassName="h-[260px]"
-            showOperationalStatusInPopup={false}
           />
         </div>
 
@@ -601,10 +576,6 @@ export default function MitraFasilitasPage() {
           </div>
         </div>
       </div>
-    </div>
-
-      {/* PBI 25: Manajemen Status Operasional Fasilitas EV */}
-      <FacilityOperationalStatusManager refreshKey={statusRefreshKey} />
     </div>
   );
 }

@@ -6,11 +6,6 @@ import InteractiveLeafletMap, {
   type MapFacilityMarker,
 } from "@/components/InteractiveLeafletMap";
 import { apiFetch, formatRupiah } from "@/lib/api";
-import {
-  formatOperationalStatusTimestamp,
-  getOperationalStatusPresentation,
-} from "@/lib/operational-status";
-import { saveSimulationSnapshot } from "@/lib/simulation-store";
 
 interface OriginPreset {
   id: string;
@@ -224,24 +219,6 @@ export default function PetaFasilitasEvPage() {
         }),
       });
       setRouteResult(res.data);
-      saveSimulationSnapshot({
-        module: "facility_route",
-        scenarioName: `Rute ke ${selectedFacility.name} (${travelMode})`,
-        vehicleSummary: { category: travelMode },
-        inputs: {
-          originLat: latNum,
-          originLon: lonNum,
-          originLabel,
-          facilityId: selectedFacility.id,
-          facilityCategory: selectedFacility.category,
-          facilityAddress: selectedFacility.address,
-          travelMode,
-          activeTariffLabel: activeTariff
-            ? `${formatRupiah(activeTariff.priceIdr)}/${activeTariff.unit} (${activeTariff.serviceType})`
-            : undefined,
-        },
-        result: res.data,
-      });
     } catch (err: any) {
       setRouteResult(null);
       setRouteError(
@@ -415,9 +392,6 @@ export default function PetaFasilitasEvPage() {
                           : fac.category === "SPBKLU"
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                           : "bg-amber-50 text-amber-700 border-amber-200";
-                      const opMeta = getOperationalStatusPresentation(
-                        fac.operationalStatus?.status
-                      );
                       return (
                         <button
                           key={fac.id}
@@ -448,24 +422,6 @@ export default function PetaFasilitasEvPage() {
                           </div>
                           <div className="mt-1 text-xs text-slate-600 line-clamp-2">
                             {fac.address}
-                          </div>
-                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                            <span
-                              data-testid={`facility-card-op-status-${fac.id}`}
-                              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${opMeta.badgeClass}`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${opMeta.dotClass}`}
-                              />
-                              {opMeta.label}
-                            </span>
-                            {fac.operationalStatus?.updatedAt && (
-                              <span className="text-[10px] text-slate-500">
-                                {formatOperationalStatusTimestamp(
-                                  fac.operationalStatus.updatedAt
-                                )}
-                              </span>
-                            )}
                           </div>
                           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
                             <span>Jam: {fac.operatingHours}</span>
@@ -539,66 +495,6 @@ export default function PetaFasilitasEvPage() {
                         {selectedFacility.contact}
                       </div>
                     </div>
-
-                    {/* Info Status Operasional Fasilitas (PBI 25) */}
-                    {(() => {
-                      const opStatus = selectedFacility.operationalStatus ?? null;
-                      const opMeta = getOperationalStatusPresentation(
-                        opStatus?.status
-                      );
-                      return (
-                        <div
-                          data-testid="facility-operational-status-panel"
-                          className={`rounded-xl border p-3.5 ${opMeta.panelClass}`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-700">
-                              Status Operasional
-                            </span>
-                            <span
-                              data-testid="facility-operational-status-badge"
-                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${opMeta.badgeClass}`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${opMeta.dotClass}`}
-                              />
-                              {opMeta.label}
-                            </span>
-                          </div>
-                          {opStatus ? (
-                            <div className="mt-2 space-y-1 text-xs text-slate-700">
-                              <div
-                                data-testid="facility-operational-status-updated-at"
-                                className="text-[11px] text-slate-600"
-                              >
-                                <span className="font-semibold text-slate-800">
-                                  Terakhir diperbarui:
-                                </span>{" "}
-                                {formatOperationalStatusTimestamp(
-                                  opStatus.updatedAt
-                                )}
-                              </div>
-                              {opStatus.notes && (
-                                <div
-                                  data-testid="facility-operational-status-notes"
-                                  className="text-xs text-slate-700"
-                                >
-                                  <span className="font-semibold text-slate-900">
-                                    Catatan:
-                                  </span>{" "}
-                                  {opStatus.notes}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="mt-1.5 text-xs text-slate-600">
-                              Status operasional fasilitas ini belum diperbarui
-                              oleh mitra pengelola.
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
 
                     {/* Info Tarif Layanan Aktif (Integrasi PBI 06) */}
                     {selectedFacility.category !== "Showroom" && (
