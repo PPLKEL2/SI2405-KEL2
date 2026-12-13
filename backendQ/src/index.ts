@@ -7,6 +7,7 @@ import { evModelsRouter } from "./routes/ev-models.js";
 import { facilitiesRouter } from "./routes/facilities.js";
 import { facilityOperationalStatusRouter } from "./routes/facility-operational-status.js";
 import { adminRegulationRouter } from "./routes/admin-regulation.js";
+import { evPurchasePlansRouter } from "./routes/ev-purchase-plans.js";
 import { reportsRouter } from "./routes/reports.js";
 
 export const app = express();
@@ -77,6 +78,7 @@ const handleRootExplorer = (req: Request, res: Response) => {
       { method: "POST", path: "/api/v1/auth/login", desc: "Login akun (USER, MITRA, SUPERADMIN)" },
       { method: "POST", path: "/api/v1/auth/logout", desc: "Logout dan pembatalan sesi" },
       { method: "GET", path: "/api/v1/auth/me", desc: "Profil pengguna & peran sesi aktif" },
+      { method: "GET/POST/PUT/DELETE", path: "/api/v1/ev-plans", desc: "Manajemen Rencana & Target Pembelian EV milik pengguna login" },
     ],
     mitraEndpoints: [
       { method: "GET", path: "/api/v1/mitra/dashboard-summary", desc: "Ringkasan statistik Dashboard Mitra (Figma Frame 22)" },
@@ -237,6 +239,7 @@ app.use("/api/v1", evModelsRouter);
 app.use("/api/v1", facilitiesRouter);
 app.use("/api/v1", facilityOperationalStatusRouter);
 app.use("/api/v1", adminRegulationRouter);
+app.use("/api/v1", evPurchasePlansRouter);
 app.use("/api/v1", reportsRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

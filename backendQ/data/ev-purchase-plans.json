@@ -1,0 +1,23 @@
+[
+  {
+    "id": "plan-1797097250662-c38e18",
+    "userId": "usr-pengguna-01",
+    "evModelId": "ev-united-t1800",
+    "evBrand": "United",
+    "evModelName": "T1800",
+    "evOtrPriceIdr": 30500000,
+    "planTitle": "Target Rencana Motor Listrik",
+    "purchaseScheme": "DP",
+    "dpPercent": 10,
+    "targetAmountIdr": 3050000,
+    "durationMonths": 12,
+    "savedFundIdr": 3050000,
+    "targetPurchaseMonth": "2027-12",
+    "status": "Siap Beli",
+    "notes": "ya",
+    "isCompleted": true,
+    "createdAt": "2026-12-12T17:40:50.658Z",
+    "updatedAt": "2026-12-12T18:03:15.157Z",
+    "completedAt": "2026-12-12T18:03:15.157Z"
+  }
+]
