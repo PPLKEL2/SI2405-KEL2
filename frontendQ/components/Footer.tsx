@@ -1,6 +1,23 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const HIDE_FOOTER_PREFIXES = [
+  "/kalkulator",
+  "/katalog",
+  "/fasilitas/peta",
+  "/rencana-ev",
+  "/laporan",
+];
 
 export function Footer() {
+  const pathname = usePathname();
+  // ponytail: hide global footer on sidebar AppShell routes from a single place
+  if (HIDE_FOOTER_PREFIXES.some((prefix) => pathname?.startsWith(prefix))) {
+    return null;
+  }
+
   return (
     <footer className="no-print border-t border-slate-200 bg-white py-12 text-slate-600">
       <div className="mx-auto max-w-[1280px] px-5 lg:px-8">

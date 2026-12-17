@@ -70,7 +70,7 @@ export default function HomePage() {
             <div className="mt-6 space-y-3">
               {/* Opsi 1: Cari Kendaraan Baru */}
               <Link
-                href="/katalog"
+                href="/konsultasi?jalur=a"
                 className="group flex items-center justify-between rounded-2xl border border-slate-200 bg-[#F8FAFC] p-4 transition hover:border-[#2563EB] hover:bg-white hover:shadow-xs"
               >
                 <div className="flex items-center gap-3.5">
@@ -96,7 +96,7 @@ export default function HomePage() {
 
               {/* Opsi 2: Evaluasi Kendaraan Lama */}
               <Link
-                href="/kalkulator/bbm"
+                href="/konsultasi?jalur=b"
                 className="group flex items-center justify-between rounded-2xl border border-slate-200 bg-[#F8FAFC] p-4 transition hover:border-[#2563EB] hover:bg-white hover:shadow-xs"
               >
                 <div className="flex items-center gap-3.5">
@@ -413,7 +413,7 @@ export default function HomePage() {
 
               <div className="mt-8">
                 <Link
-                  href="/kalkulator/komparasi-biaya"
+                  href="/konsultasi"
                   className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#2563EB] px-5 text-xs font-bold text-white transition hover:bg-[#1D4ED8]"
                 >
                   Coba simulasi sekarang →
@@ -486,7 +486,7 @@ export default function HomePage() {
 
           <div className="mt-6">
             <Link
-              href="/kalkulator/komparasi-biaya"
+              href="/konsultasi"
               className="inline-flex h-11 items-center justify-center rounded-xl bg-white px-6 text-xs font-bold text-[#1E3A8A] transition hover:bg-blue-50"
             >
               Mulai Simulasi →
