@@ -763,7 +763,7 @@ export default function PaybackPeriodPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[345px_1fr] print:grid-cols-1">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[345px_1fr] print:grid-cols-1">
           {/* KOLOM KIRI: Form Parameter Investasi Awal, Penghematan & Periode Simulasi (KEL2-184) */}
           <form
             onSubmit={(e) => {

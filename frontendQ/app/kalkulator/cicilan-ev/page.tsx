@@ -233,7 +233,7 @@ export default function CicilanEvPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
           {/* Subtask 1 & 2: Form harga, uang muka, tenor */}
           <form
             onSubmit={handleSubmit}

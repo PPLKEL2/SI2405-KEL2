@@ -18,6 +18,12 @@
   --color-bad: #ef4444;
 }
 
+@layer base {
+  .grid > * {
+    min-width: 0;
+  }
+}
+
 html, body {
   width: 100%;
   max-width: 100%;

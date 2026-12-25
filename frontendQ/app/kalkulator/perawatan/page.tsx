@@ -141,7 +141,7 @@ export default function IceMaintenanceCalculatorPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
           {/* Panel Kiri: Form Parameter */}
           <div className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             {/* Pilihan Kendaraan BBM */}

@@ -523,7 +523,7 @@ export default function HomeChargingFeasibilityPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr]">
           {/* Kolom Kiri: Form Input Daya Rumah, Daya Charger & Kebutuhan Energi (KEL2-169) */}
           <form
             onSubmit={(e) => {

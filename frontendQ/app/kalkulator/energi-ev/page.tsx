@@ -350,7 +350,7 @@ export default function EvEnergySimulatorPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[310px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_1fr]">
           {/* Kolom Kiri: Form Parameter */}
           <form
             onSubmit={(e) => {

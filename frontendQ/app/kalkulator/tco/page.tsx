@@ -787,7 +787,7 @@ export default function TcoComparisonPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[345px_1fr] print:grid-cols-1">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[345px_1fr] print:grid-cols-1">
           {/* KOLOM KIRI: Form Pemilihan Periode & Parameter Komponen Biaya (KEL2-179 & KEL2-180) */}
           <form
             onSubmit={(e) => {

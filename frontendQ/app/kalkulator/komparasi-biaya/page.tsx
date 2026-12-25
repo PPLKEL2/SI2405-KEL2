@@ -266,7 +266,7 @@ export default function ComparisonCalculatorPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
           {/* Panel Kiri: Form Parameter */}
           <form
             onSubmit={(e) => {

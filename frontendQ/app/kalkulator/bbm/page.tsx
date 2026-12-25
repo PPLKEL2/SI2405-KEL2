@@ -203,7 +203,7 @@ export default function FuelCostCalculatorPage() {
         )}
 
         {/* Grid 2 Kolom (Figma F06) */}
-        <div className="grid gap-6 lg:grid-cols-[290px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[290px_1fr]">
           {/* Kolom Kiri: Form Parameter F06 */}
           <form
             onSubmit={handleSubmit}

@@ -518,7 +518,7 @@ export default function BatteryDegradationCalculatorPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr]">
           {/* Kolom Kiri: Form Parameter Input (KEL2-159, KEL2-160, KEL2-161) */}
           <form
             onSubmit={(e) => {

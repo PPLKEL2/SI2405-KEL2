@@ -711,7 +711,7 @@ export default function BatteryReplacementCostCalculatorPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
           {/* Kolom Kiri: Form Pemilihan Kapasitas Baterai & Parameter Harga (KEL2-164 & KEL2-165) */}
           <form
             onSubmit={(e) => {

@@ -285,7 +285,7 @@ export default function EmissionCalculatorPage() {
         )}
 
         {/* Layout 2 Kolom (Figma 18) */}
-        <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
           {/* Kolom Kiri: Form Parameter Penggunaan (KEL2-139, KEL2-140) */}
           <form
             data-testid="emission-form"

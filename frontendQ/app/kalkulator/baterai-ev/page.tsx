@@ -282,7 +282,7 @@ export default function BatteryFeasibilityPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[330px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[330px_1fr]">
           {/* Kolom Kiri: Form Pemilihan EV & Jarak Perjalanan (KEL2-174 & KEL2-175) */}
           <form
             onSubmit={handleSubmit}
