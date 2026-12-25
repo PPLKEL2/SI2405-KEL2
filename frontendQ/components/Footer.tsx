@@ -24,26 +24,13 @@ export function Footer() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           {/* Kolom 1: Brand & Keterangan */}
           <div>
-            <div className="inline-flex items-center gap-2 font-heading text-lg font-extrabold text-slate-900">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#2563EB] text-white">
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M12 6v6l4 2" />
-                </svg>
-              </span>
-              <span>
-                Mobiliti<span className="text-[#2563EB]">Q</span>
-              </span>
-            </div>
+            <Link href="/" aria-label="MobilitiQ" className="inline-flex items-center">
+              <img
+                src="/mobilitiq-logo.png"
+                alt="MobilitiQ"
+                className="h-7 w-auto object-contain"
+              />
+            </Link>
             <p className="mt-3 text-xs leading-relaxed text-slate-500">
               Kalkulator &amp; platform simulasi transisi kendaraan listrik untuk pengendara Indonesia.
             </p>

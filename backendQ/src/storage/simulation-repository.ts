@@ -64,8 +64,8 @@ export class SimulationRepository {
     dataStore.write(SIMULATION_HISTORY_FILE, JSON.stringify(records.slice(0, MAX_RECORDS), null, 2));
   }
 
-  list(moduleFilter?: SimulationModuleType): StoredSimulationRecord[] {
-    const all = this.readAll();
+  list(moduleFilter?: SimulationModuleType, userId?: string): StoredSimulationRecord[] {
+    const all = this.readAll().filter((r) => (userId ? r.userId === userId : !r.userId));
     if (moduleFilter && VALID_MODULES.has(moduleFilter)) {
       return all.filter((r) => r.module === moduleFilter);
     }
@@ -78,6 +78,7 @@ export class SimulationRepository {
 
   record(input: {
     id?: string;
+    userId?: string;
     module: SimulationModuleType;
     scenarioName: string;
     createdAt?: string;
@@ -102,6 +103,7 @@ export class SimulationRepository {
         input.id && /^SIM-[A-Z0-9-]+$/i.test(input.id.trim())
           ? input.id.trim().toUpperCase()
           : generateSimulationId(),
+      ...(input.userId ? { userId: input.userId } : {}),
       module: input.module,
       scenarioName:
         String(input.scenarioName || "").trim() || `Simulasi ${input.module}`,
@@ -122,9 +124,11 @@ export class SimulationRepository {
     return { ok: true, data: record };
   }
 
-  delete(id: string): boolean {
+  delete(id: string, userId?: string): boolean {
     const all = this.readAll();
-    const next = all.filter((item) => item.id !== id);
+    const next = all.filter(
+      (item) => !(item.id === id && (userId ? item.userId === userId : !item.userId))
+    );
     if (next.length === all.length) return false;
     this.writeAll(next);
     return true;

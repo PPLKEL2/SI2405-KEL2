@@ -62,7 +62,7 @@ function formatShortDate(iso: string): string {
 }
 
 export default function LaporanPdfPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   // Reference data from backend (active catalog & presets — never dummy)
   const [evModels, setEvModels] = useState<EvModelOption[]>([]);
@@ -111,6 +111,7 @@ export default function LaporanPdfPage() {
 
   // Load real reference bootstrap + saved simulation history
   useEffect(() => {
+    if (authLoading) return;
     let active = true;
     async function init() {
       const localHistory = loadLocalSimulations();
@@ -183,7 +184,7 @@ export default function LaporanPdfPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authLoading, user?.id]);
 
   // Compile report via real backend API
   const compileReport = useCallback(

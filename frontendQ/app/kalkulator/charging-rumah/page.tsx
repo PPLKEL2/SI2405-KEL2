@@ -117,7 +117,10 @@ const PLN_POWER_PRESETS = [
   { va: 11000, label: "11.000 VA — Rumah Tangga R-3 (3 Fasa)" },
 ];
 
-const PLN_TIERS_VA = [450, 900, 1300, 2200, 3500, 4400, 5500, 6600, 7700, 11000, 13200, 16500, 23000];
+const POWER_FACTOR = 0.95;
+const NEC_CONTINUOUS_LIMIT = 0.80;
+const CHARGING_EFFICIENCY = 0.90;
+const PLN_TIERS_VA = [900, 1300, 2200, 3500, 4400, 5500, 6600, 7700, 10600, 11000, 13200, 16500, 23000];
 
 const CHARGER_PRESETS_KW = [
   { kw: "0.45", label: "0,45 kW (450 W)" },
@@ -362,18 +365,20 @@ export default function HomeChargingFeasibilityPage() {
   const householdLoadWatt = !validationError ? Math.round(parsedLoad) : 0;
 
   const totalLoadWatt = chargerPowerWatt + householdLoadWatt;
-  const safeLimitWatt = Math.round(homePowerVa * 0.8);
-  const remainingPowerWatt = homePowerVa - totalLoadWatt;
-  const deficitWatt = Math.max(0, totalLoadWatt - homePowerVa);
-  const utilizationPct = homePowerVa > 0 ? (totalLoadWatt / homePowerVa) * 100 : 0;
-  const chargerSharePct = homePowerVa > 0 ? Math.min(100, (chargerPowerWatt / homePowerVa) * 100) : 0;
+  const maxCapacityWatt = Math.round(homePowerVa * POWER_FACTOR);
+  const safeLimitWatt = Math.round(maxCapacityWatt * NEC_CONTINUOUS_LIMIT);
+  const remainingPowerWatt = maxCapacityWatt - totalLoadWatt;
+  const deficitWatt = Math.max(0, totalLoadWatt - maxCapacityWatt);
+  const utilizationPct = maxCapacityWatt > 0 ? (totalLoadWatt / maxCapacityWatt) * 100 : 0;
+  const chargerSharePct = maxCapacityWatt > 0 ? Math.min(100, (chargerPowerWatt / maxCapacityWatt) * 100) : 0;
   const householdSharePct =
-    homePowerVa > 0
-      ? Math.min(100 - chargerSharePct, (householdLoadWatt / homePowerVa) * 100)
+    maxCapacityWatt > 0
+      ? Math.min(100 - chargerSharePct, (householdLoadWatt / maxCapacityWatt) * 100)
       : 0;
 
-  // KEL2-170: Estimasi waktu charging
-  const rawHours = chargerPowerKw > 0 ? energyNeededKwh / chargerPowerKw : 0;
+  // KEL2-170: Estimasi waktu charging realistis (efisiensi konversi AC-DC ~90%)
+  const plnEnergyConsumedKwh = energyNeededKwh / CHARGING_EFFICIENCY;
+  const rawHours = chargerPowerKw > 0 ? energyNeededKwh / (chargerPowerKw * CHARGING_EFFICIENCY) : 0;
   const totalMinutes = Math.max(1, Math.round(rawHours * 60));
   const hoursPart = Math.floor(totalMinutes / 60);
   const minutesPart = totalMinutes % 60;
@@ -384,13 +389,14 @@ export default function HomeChargingFeasibilityPage() {
       ? `${hoursPart} jam`
       : `${hoursPart} jam ${minutesPart} menit`;
 
-  // KEL2-171, KEL2-172, KEL2-173: Status kecukupan & peringatan overload
-  const isOverloaded = totalLoadWatt > homePowerVa;
+  // KEL2-171, KEL2-172, KEL2-173: Status 3 tingkat kelayakan daya (AMAN, WASPADA, OVERLOAD)
+  const isOverloaded = totalLoadWatt > maxCapacityWatt;
   const isWarningZone = !isOverloaded && totalLoadWatt > safeLimitWatt;
   const isSafe = totalLoadWatt <= safeLimitWatt;
   const hasOverloadRisk = isOverloaded || isWarningZone;
+  const isCharger7kw = chargerPowerWatt >= 6900 && chargerPowerWatt <= 7400;
 
-  const requiredMinVa = Math.ceil(totalLoadWatt / 0.8);
+  const requiredMinVa = Math.ceil(totalLoadWatt / (NEC_CONTINUOUS_LIMIT * POWER_FACTOR));
   const recommendedPlnVa =
     PLN_TIERS_VA.find((tier) => tier >= requiredMinVa) ||
     Math.ceil(requiredMinVa / 1000) * 1000;
@@ -401,11 +407,15 @@ export default function HomeChargingFeasibilityPage() {
       : homePowerVa <= 2200
       ? tariff1300To2200
       : tariff3500Up;
-  const estimatedSessionCostIdr = Math.round(energyNeededKwh * activePlnTariff);
+  const estimatedSessionCostIdr = Math.round(plnEnergyConsumedKwh * activePlnTariff);
 
   const selectedModel =
     evModels.find((m) => m.id === selectedEvId) ||
     FALLBACK_EV_MODELS.find((m) => m.id === selectedEvId);
+
+  const isFullChargeTarget = Boolean(
+    selectedModel && energyNeededKwh >= selectedModel.batteryKwh * 0.99
+  );
 
   const matchedPresetVa = PLN_POWER_PRESETS.some((p) => p.va === homePowerVa)
     ? String(homePowerVa)
@@ -419,10 +429,10 @@ export default function HomeChargingFeasibilityPage() {
       ? "CUKUP_BERISIKO"
       : "CUKUP";
     const statusLabel = isOverloaded
-      ? "Tidak Cukup — Daya Rumah Tidak Memadai"
+      ? "OVERLOAD / MCB TRIP — Daya Rumah Tidak Memadai"
       : isWarningZone
-      ? "Cukup — Waspada Potensi Overload"
-      : "Cukup — Layak untuk Charging di Rumah";
+      ? "WASPADA — Melewati Batas Aman 80%"
+      : "AMAN — Layak untuk Charging di Rumah";
     const timer = setTimeout(() => {
       saveSimulationSnapshot({
         module: "home_charging",
@@ -926,11 +936,11 @@ export default function HomeChargingFeasibilityPage() {
                         : "bg-emerald-100 text-emerald-800"
                     }`}
                   >
-                    {isOverloaded
-                      ? "TIDAK CUKUP"
-                      : isWarningZone
-                      ? "CUKUP (RAWAN)"
-                      : "CUKUP & AMAN"}
+                      {isOverloaded
+                        ? "OVERLOAD · MCB TRIP"
+                        : isWarningZone
+                        ? "WASPADA · > 80%"
+                        : "AMAN · ≤ 80% NEC"}
                   </span>
                 </div>
 
@@ -944,10 +954,10 @@ export default function HomeChargingFeasibilityPage() {
                   }`}
                 >
                   {isOverloaded
-                    ? "Daya Tidak Cukup"
+                    ? "Overload / MCB Trip"
                     : isWarningZone
-                    ? "Cukup (Mepet Batas)"
-                    : "Daya Rumah Cukup"}
+                    ? "Waspada (> 80% NEC)"
+                    : "Aman untuk Cas"}
                 </p>
 
                 <p
@@ -960,10 +970,10 @@ export default function HomeChargingFeasibilityPage() {
                   }`}
                 >
                   {isOverloaded
-                    ? `Defisit ${deficitWatt.toLocaleString("id-ID")} VA dari meteran ${homePowerVa.toLocaleString("id-ID")} VA.`
+                    ? `Defisit ${deficitWatt.toLocaleString("id-ID")} W dari kapasitas efektif ${maxCapacityWatt.toLocaleString("id-ID")} W.`
                     : isWarningZone
-                    ? `Terpakai ${formatNumberId(utilizationPct, 1)}% (> batas aman 80% MCB).`
-                    : `Terpakai ${formatNumberId(utilizationPct, 1)}% dari ${homePowerVa.toLocaleString("id-ID")} VA (≤ batas aman 80%).`}
+                    ? `Terpakai ${formatNumberId(utilizationPct, 1)}% (> batas aman 80% NEC: ${safeLimitWatt.toLocaleString("id-ID")} W).`
+                    : `Terpakai ${formatNumberId(utilizationPct, 1)}% dari ${maxCapacityWatt.toLocaleString("id-ID")} W (≤ batas aman 80% NEC).`}
                 </p>
               </div>
 
@@ -985,6 +995,14 @@ export default function HomeChargingFeasibilityPage() {
                   untuk mengisi {formatNumberId(energyNeededKwh, 2)} kWh pada charger{" "}
                   {formatNumberId(chargerPowerKw, 2)} kW.
                 </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Sudah memperhitungkan efisiensi charging ~90% (kehilangan daya konversi AC-DC).
+                </p>
+                {isFullChargeTarget && (
+                  <p className="mt-1 rounded-lg bg-blue-50/70 px-2 py-1 text-[11px] text-slate-600">
+                    Target 100%: fase 80%–100% biasanya melambat (<em>trickle charging</em>) sekitar 15–20 menit untuk menjaga kesehatan baterai.
+                  </p>
+                )}
               </div>
 
               {/* Kartu 3: Evaluasi Beban & Sisa Daya (KEL2-171) */}
@@ -993,27 +1011,27 @@ export default function HomeChargingFeasibilityPage() {
                 className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
               >
                 <span className="text-xs font-medium text-slate-500">
-                  Total Beban vs Kapasitas
+                  Total Beban vs Kapasitas Efektif
                 </span>
                 <p className="mt-2 num font-heading text-2xl font-extrabold text-[#2563EB]">
                   {totalLoadWatt.toLocaleString("id-ID")} W
                   <span className="ml-1.5 text-xs font-semibold text-slate-500">
-                    / {homePowerVa.toLocaleString("id-ID")} VA
+                    / {maxCapacityWatt.toLocaleString("id-ID")} W
                   </span>
                 </p>
                 <p className="mt-1.5 text-xs text-slate-500">
                   {remainingPowerWatt >= 0 ? (
                     <>
-                      Sisa kapasitas daya:{" "}
+                      Sisa kapasitas efektif:{" "}
                       <strong className="num text-slate-800">
-                        {remainingPowerWatt.toLocaleString("id-ID")} VA
+                        {remainingPowerWatt.toLocaleString("id-ID")} W
                       </strong>
                     </>
                   ) : (
                     <>
                       Kekurangan daya:{" "}
                       <strong className="num text-red-600">
-                        -{deficitWatt.toLocaleString("id-ID")} VA
+                        -{deficitWatt.toLocaleString("id-ID")} W
                       </strong>
                     </>
                   )}
@@ -1045,50 +1063,43 @@ export default function HomeChargingFeasibilityPage() {
                   <div className="space-y-1.5 text-xs">
                     <h3 className="font-heading text-sm font-extrabold">
                       {isOverloaded
-                        ? "Peringatan Overload: Daya Listrik Rumah Tidak Cukup (MCB Akan Trip)"
-                        : "Peringatan Potensi Overload: Beban Melewati Batas Aman Kontinu 80%"}
+                        ? "OVERLOAD / MCB TRIP: Total Beban Melebihi Kapasitas Maksimal Meteran PLN"
+                        : "WASPADA: Beban Melewati Batas Aman Kontinu 80% (NEC)"}
                     </h3>
                     <p className="leading-relaxed">
                       {isOverloaded ? (
                         <>
-                          Kebutuhan daya pengisian sebesar{" "}
-                          <strong className="num">{totalLoadWatt.toLocaleString("id-ID")} W</strong>{" "}
-                          (Charger <strong className="num">{chargerPowerWatt.toLocaleString("id-ID")} W</strong>
-                          {householdLoadWatt > 0
-                            ? ` + beban rumah ${householdLoadWatt.toLocaleString("id-ID")} W`
-                            : ""}
-                          ) melampaui kapasitas daya rumah{" "}
-                          <strong className="num">{homePowerVa.toLocaleString("id-ID")} VA</strong>{" "}
-                          (<strong className="num">{formatNumberId(utilizationPct, 1)}%</strong>, defisit{" "}
-                          <strong className="num">{deficitWatt.toLocaleString("id-ID")} VA</strong>).
-                          MCB meteran PLN akan langsung <strong>overload / trip (listrik jeglek)</strong>.
+                          Total beban melebihi kapasitas maksimal meteran PLN. MCB dipastikan akan langsung trip (jeglek) saat pengisian dimulai. (Total beban{" "}
+                          <strong className="num">{totalLoadWatt.toLocaleString("id-ID")} W</strong> vs kapasitas efektif{" "}
+                          <strong className="num">{maxCapacityWatt.toLocaleString("id-ID")} W</strong>, defisit{" "}
+                          <strong className="num">{deficitWatt.toLocaleString("id-ID")} W</strong>.)
                         </>
                       ) : (
                         <>
-                          Total beban{" "}
-                          <strong className="num">{totalLoadWatt.toLocaleString("id-ID")} W</strong>{" "}
-                          memakan <strong className="num">{formatNumberId(utilizationPct, 1)}%</strong>{" "}
-                          dari kapasitas rumah{" "}
-                          <strong className="num">{homePowerVa.toLocaleString("id-ID")} VA</strong>{" "}
-                          dan melewati batas aman beban kontinu 80% (
-                          <strong className="num">{safeLimitWatt.toLocaleString("id-ID")} W</strong>).
-                          Sisa daya hanya{" "}
-                          <strong className="num">{remainingPowerWatt.toLocaleString("id-ID")} VA</strong>,
-                          sehingga berpotensi besar terjadi <strong>overload (MCB trip)</strong> saat peralatan rumah lain menyala.
+                          MCB tidak langsung trip, tetapi beban (<strong className="num">{totalLoadWatt.toLocaleString("id-ID")} W</strong>,{" "}
+                          <strong className="num">{formatNumberId(utilizationPct, 1)}%</strong>) melewati batas aman kontinu 80% (
+                          <strong className="num">{safeLimitWatt.toLocaleString("id-ID")} W</strong>). Berisiko membuat MCB panas/trip jika mengecas dalam waktu lama. Disarankan menurunkan ampere charger atau mengurangi beban rumah.
                         </>
                       )}
                     </p>
                     <div className="pt-1 font-semibold">
-                      Rekomendasi: Tambah daya PLN rumah minimal ke{" "}
+                      Rekomendasi daya PLN aman (≤ 80%):{" "}
                       <span className="num underline">
                         {recommendedPlnVa.toLocaleString("id-ID")} VA
                       </span>
-                      , gunakan portable charger berdaya lebih rendah, atau lakukan pengisian di{" "}
+                      , gunakan charger berdaya lebih rendah, atau lakukan pengisian di{" "}
                       <Link href="/fasilitas/peta" className="underline hover:opacity-80">
                         SPKLU terdekat
                       </Link>
                       .
                     </div>
+                    {isCharger7kw && (
+                      <div className="mt-2 rounded-xl border border-blue-200 bg-white/80 p-3 text-slate-700">
+                        <strong className="text-[#1E40AF]">Catatan Cerdas Charger 7 kW:</strong> Anda dapat memilih daya{" "}
+                        <strong>7.700 VA (1 Fasa)</strong> (lewat tambah daya atau pasang meteran baru khusus EV untuk mendapat diskon tarif Home Charging PLN), lalu atur arus charger ke{" "}
+                        <strong>24A (~5,3 – 5,5 kW)</strong> agar tetap masuk batas aman 80% tanpa harus naik ke 10.600 / 11.000 VA.
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1097,19 +1108,23 @@ export default function HomeChargingFeasibilityPage() {
                 data-testid="safe-status-notice"
                 className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900"
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-start gap-2.5">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-emerald-100 font-bold text-emerald-700">
                     ✓
                   </span>
-                  <p>
-                    <strong>Aman dari Potensi Overload:</strong> Total beban charging (
-                    <span className="num font-bold">{totalLoadWatt.toLocaleString("id-ID")} W</span>) berada di bawah batas aman kontinu 80% (
-                    <span className="num font-bold">{safeLimitWatt.toLocaleString("id-ID")} W</span>). Masih tersedia margin aman{" "}
-                    <span className="num font-bold">
-                      {(safeLimitWatt - totalLoadWatt).toLocaleString("id-ID")} W
-                    </span>{" "}
-                    untuk peralatan rumah tangga lainnya.
-                  </p>
+                  <div className="space-y-1.5">
+                    <p>
+                      <strong>AMAN:</strong> Daya listrik rumah memadai dan berada di dalam batas aman beban kontinu 80% (NEC). Aman untuk pengisian daya berjam-jam (total beban{" "}
+                      <span className="num font-bold">{totalLoadWatt.toLocaleString("id-ID")} W</span> ≤ batas aman{" "}
+                      <span className="num font-bold">{safeLimitWatt.toLocaleString("id-ID")} W</span>, margin{" "}
+                      <span className="num font-bold">{(safeLimitWatt - totalLoadWatt).toLocaleString("id-ID")} W</span>).
+                    </p>
+                    {isCharger7kw && (
+                      <p className="rounded-lg border border-emerald-200 bg-white/80 px-2.5 py-1.5 text-slate-700">
+                        <strong>Catatan Charger 7 kW:</strong> Jika memakai daya <strong>7.700 VA (1 Fasa)</strong> atau meteran khusus EV (tarif diskon Home Charging PLN), atur arus charger ke <strong>24A (~5,3 – 5,5 kW)</strong> untuk menjaga margin aman 80%.
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -1184,7 +1199,7 @@ export default function HomeChargingFeasibilityPage() {
                   </span>
                 </div>
                 <span className="num text-slate-500">
-                  Kapasitas Maks: <strong className="text-slate-800">{homePowerVa.toLocaleString("id-ID")} VA</strong>
+                  Kapasitas Efektif (PF 0,95): <strong className="text-slate-800">{maxCapacityWatt.toLocaleString("id-ID")} W</strong>
                 </span>
               </div>
             </div>
@@ -1202,21 +1217,27 @@ export default function HomeChargingFeasibilityPage() {
 
               <div className="divide-y divide-slate-100 text-xs">
                 <div className="flex items-center justify-between py-2.5">
-                  <span className="text-slate-600">Daya listrik rumah terpasang</span>
+                  <span className="text-slate-600">Kapasitas meteran &amp; kapasitas efektif (PF 0,95)</span>
                   <span className="num font-bold text-slate-900">
-                    {homePowerVa.toLocaleString("id-ID")} VA (Batas aman 80%: {safeLimitWatt.toLocaleString("id-ID")} W)
+                    {homePowerVa.toLocaleString("id-ID")} VA → {maxCapacityWatt.toLocaleString("id-ID")} W
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2.5">
-                  <span className="text-slate-600">Daya charger EV</span>
+                  <span className="text-slate-600">Batas aman beban kontinu 80% (NEC)</span>
                   <span className="num font-bold text-slate-900">
-                    {formatNumberId(chargerPowerKw, 2)} kW ({chargerPowerWatt.toLocaleString("id-ID")} W)
+                    {safeLimitWatt.toLocaleString("id-ID")} W
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2.5">
-                  <span className="text-slate-600">Kebutuhan energi yang diisi</span>
+                  <span className="text-slate-600">Total beban (charger + beban rumah)</span>
                   <span className="num font-bold text-slate-900">
-                    {formatNumberId(energyNeededKwh, 2)} kWh
+                    {totalLoadWatt.toLocaleString("id-ID")} W ({chargerPowerWatt.toLocaleString("id-ID")} W + {householdLoadWatt.toLocaleString("id-ID")} W)
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-slate-600">Energi masuk baterai / terpakai dari PLN (efisiensi 90%)</span>
+                  <span className="num font-bold text-slate-900">
+                    {formatNumberId(energyNeededKwh, 2)} kWh / {formatNumberId(plnEnergyConsumedKwh, 2)} kWh PLN
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2.5">
@@ -1226,7 +1247,7 @@ export default function HomeChargingFeasibilityPage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2.5">
-                  <span className="text-slate-600">Estimasi biaya listrik sekali pengisian</span>
+                  <span className="text-slate-600">Estimasi biaya listrik sekali cas (berdasarkan kWh PLN)</span>
                   <span
                     data-testid="charging-cost-result"
                     className="num font-bold text-emerald-700"

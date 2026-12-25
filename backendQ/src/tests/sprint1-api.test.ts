@@ -567,7 +567,7 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.equal(safeRes.data.data.isSufficient, true);
     assert.equal(safeRes.data.data.hasOverloadRisk, false);
     assert.equal(safeRes.data.data.chargerPowerWatt, 840);
-    assert.equal(safeRes.data.data.estimatedHours, 3.21);
+    assert.equal(safeRes.data.data.estimatedHours, 3.57);
     assert.equal(safeRes.data.data.overloadWarning, null);
 
     // Skenario 2: Daya Rumah 2200 VA, Charger 2.0 kW (2000 W > 80% batas aman 1760 W) -> CUKUP_BERISIKO + Peringatan Overload
@@ -583,7 +583,7 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.equal(warnRes.data.data.status, "CUKUP_BERISIKO");
     assert.equal(warnRes.data.data.isSufficient, true);
     assert.equal(warnRes.data.data.hasOverloadRisk, true);
-    assert.equal(warnRes.data.data.estimatedHours, 5);
+    assert.equal(warnRes.data.data.estimatedHours, 5.56);
     assert.ok(warnRes.data.data.overloadWarning.includes("Overload"));
 
     // Skenario 3: Daya Rumah 1300 VA, Charger 6.6 kW (6600 W > 1300 VA) -> TIDAK_CUKUP + Peringatan Overload
@@ -599,7 +599,7 @@ describe("MobilitiQ Sprint 1 API & Auth RBAC Suite", () => {
     assert.equal(overloadRes.data.data.status, "TIDAK_CUKUP");
     assert.equal(overloadRes.data.data.isSufficient, false);
     assert.equal(overloadRes.data.data.isOverloaded, true);
-    assert.equal(overloadRes.data.data.deficitWatt, 5300);
+    assert.equal(overloadRes.data.data.deficitWatt, 5365);
     assert.ok(overloadRes.data.data.overloadWarning.includes("Overload"));
 
     // Skenario 4: Input tidak valid -> 400

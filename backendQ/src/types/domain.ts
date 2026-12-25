@@ -457,6 +457,9 @@ export interface HomeChargingInput {
 export interface HomeChargingResult {
   homePowerVa: number;
   homePowerKw: number;
+  maxCapacityWatt: number;
+  powerFactor: number;
+  chargingEfficiency: number;
   safeLimitWatt: number;
   chargerPowerKw: number;
   chargerPowerWatt: number;
@@ -467,6 +470,7 @@ export interface HomeChargingResult {
   deficitWatt: number;
   utilizationPercentage: number;
   energyNeededKwh: number;
+  plnEnergyConsumedKwh: number;
   estimatedHours: number;
   estimatedMinutesTotal: number;
   durationFormatted: string;
@@ -477,6 +481,7 @@ export interface HomeChargingResult {
   statusLabel: string;
   ruleExplanation: string;
   overloadWarning: string | null;
+  charger7kwNote: string | null;
   recommendedPlnVa: number;
   estimatedChargingCostIdr: number;
 }
@@ -687,6 +692,7 @@ export type SimulationModuleType =
 
 export interface StoredSimulationRecord {
   id: string;
+  userId?: string;
   module: SimulationModuleType;
   scenarioName: string;
   createdAt: string;

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { apiFetch, type AuthUser, type UserRole } from "./api";
+import { setActiveSimulationUserId } from "./simulation-store";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -28,10 +29,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await apiFetch<{ success: boolean; data: { user: AuthUser } }>("/auth/me");
       setUser(res.data.user);
+      setActiveSimulationUserId(res.data.user?.id ?? null);
       setLoading(false);
       return res.data.user;
     } catch {
       setUser(null);
+      setActiveSimulationUserId(null);
       setLoading(false);
       return null;
     }
@@ -48,6 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // tetap hapus state lokal
     }
     setUser(null);
+    setActiveSimulationUserId(null);
     router.replace("/login");
   }, [router]);
 

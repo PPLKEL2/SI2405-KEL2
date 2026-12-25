@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { getSessionFromRequest } from "../auth/security.js";
 import {
   ALL_REPORT_SECTIONS,
   compileSimulationReport,
@@ -13,12 +14,13 @@ import type {
 
 export const reportsRouter = Router();
 
-// Daftar riwayat simulasi nyata yang tersimpan (Publik / Guest)
+// Daftar riwayat simulasi nyata yang tersimpan (per-user jika login, atau guest jika belum login)
 reportsRouter.get("/reports/simulations", (req: Request, res: Response) => {
+  const session = getSessionFromRequest(req);
   const moduleParam = req.query.module
     ? (String(req.query.module) as SimulationModuleType)
     : undefined;
-  const records = simulationRepository.list(moduleParam);
+  const records = simulationRepository.list(moduleParam, session?.userId);
 
   res.json({
     success: true,
@@ -29,11 +31,13 @@ reportsRouter.get("/reports/simulations", (req: Request, res: Response) => {
   });
 });
 
-// Simpan hasil simulasi nyata dari kalkulator/konsultasi (Publik / Guest)
+// Simpan hasil simulasi nyata dari kalkulator/konsultasi (terkait user login jika ada)
 reportsRouter.post("/reports/simulations", (req: Request, res: Response) => {
+  const session = getSessionFromRequest(req);
   const body = req.body ?? {};
   const saved = simulationRepository.record({
     id: body.id,
+    userId: session?.userId,
     module: body.module,
     scenarioName: body.scenarioName,
     createdAt: body.createdAt,
@@ -57,9 +61,10 @@ reportsRouter.post("/reports/simulations", (req: Request, res: Response) => {
   });
 });
 
-// Hapus satu riwayat simulasi tersimpan
+// Hapus satu riwayat simulasi tersimpan milik user/guest aktif
 reportsRouter.delete("/reports/simulations/:id", (req: Request, res: Response) => {
-  const deleted = simulationRepository.delete(String(req.params.id));
+  const session = getSessionFromRequest(req);
+  const deleted = simulationRepository.delete(String(req.params.id), session?.userId);
   if (!deleted) {
     res.status(404).json({
       success: false,

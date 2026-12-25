@@ -40,6 +40,15 @@ export interface StoredSimulationRecord {
 
 const HISTORY_STORAGE_KEY = "mobilitiq_simulation_history_v1";
 const MAX_LOCAL_RECORDS = 30;
+let activeSimulationUserId: string | null = null;
+
+export function setActiveSimulationUserId(userId: string | null): void {
+  activeSimulationUserId = userId;
+}
+
+function getStorageKey(): string {
+  return `${HISTORY_STORAGE_KEY}:${activeSimulationUserId || "guest"}`;
+}
 
 export const MODULE_META: Record<
   SimulationModuleType,
@@ -111,7 +120,7 @@ function generateClientSimId(): string {
 export function loadLocalSimulations(): StoredSimulationRecord[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    const raw = window.localStorage.getItem(getStorageKey());
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as StoredSimulationRecord[]) : [];
@@ -124,7 +133,7 @@ function writeLocalSimulations(records: StoredSimulationRecord[]): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(
-      HISTORY_STORAGE_KEY,
+      getStorageKey(),
       JSON.stringify(records.slice(0, MAX_LOCAL_RECORDS))
     );
   } catch {

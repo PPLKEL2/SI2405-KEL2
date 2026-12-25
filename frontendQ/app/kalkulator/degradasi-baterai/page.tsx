@@ -605,7 +605,7 @@ export default function BatteryDegradationCalculatorPage() {
                   value={initialCapacityKwh}
                   onChange={(e) => {
                     setSelectedEvId("custom");
-                    setInitialCapacityKwh(e.target.value);
+                    setInitialCapacityKwh(e.target.value.replace(/[^0-9.,]/g, ""));
                   }}
                   placeholder="Contoh: 40"
                   className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs font-semibold num text-slate-900 focus:border-[#2563EB] focus:outline-none"
@@ -744,7 +744,7 @@ export default function BatteryDegradationCalculatorPage() {
                   data-testid="projection-years-input"
                   value={projectionYears}
                   onChange={(e) => {
-                    setProjectionYears(e.target.value);
+                    setProjectionYears(e.target.value.replace(/[^0-9]/g, ""));
                   }}
                   className="h-8 w-24 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold num text-slate-900 focus:border-[#2563EB] focus:outline-none"
                 />
@@ -768,7 +768,7 @@ export default function BatteryDegradationCalculatorPage() {
                 inputMode="numeric"
                 data-testid="initial-range-input"
                 value={initialRangeKm}
-                onChange={(e) => setInitialRangeKm(e.target.value)}
+                onChange={(e) => setInitialRangeKm(e.target.value.replace(/[^0-9]/g, ""))}
                 placeholder="Contoh: 400"
                 className="h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs num text-slate-900 focus:border-[#2563EB] focus:outline-none"
               />

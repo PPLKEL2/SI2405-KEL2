@@ -61,30 +61,15 @@ export function PdfPreviewDocument({ report }: PdfPreviewDocumentProps) {
       <div className="px-6 py-7 sm:px-10 sm:py-9">
         {/* Brand Header Row */}
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#2563EB] text-white shadow-xs">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 6v6l4 2" />
-              </svg>
-            </span>
-            <div>
-              <div className="font-heading text-xl font-extrabold tracking-tight text-slate-900">
-                Mobiliti<span className="text-[#2563EB]">Q</span>
-              </div>
-              <p className="text-[11px] font-medium text-slate-500">
-                Platform Analisis &amp; Transisi Kendaraan Listrik
-              </p>
-            </div>
+          <div>
+            <img
+              src="/mobilitiq-logo.png"
+              alt="MobilitiQ"
+              className="h-8 w-auto object-contain"
+            />
+            <p className="mt-1.5 text-[11px] font-medium text-slate-500">
+              Platform Analisis &amp; Transisi Kendaraan Listrik
+            </p>
           </div>
 
           <div className="text-left sm:text-right">

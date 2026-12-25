@@ -1,5 +1,13 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
 import type { CompiledPdfReport } from "../types/domain.js";
+
+const LOGO_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../assets/mobilitiq-logo.png"
+);
 
 const COLORS = {
   brand: "#1E40AF",
@@ -63,30 +71,19 @@ function ensureSpace(doc: PDFKit.PDFDocument, neededHeight: number): void {
 }
 
 function drawMobilitiqLogo(doc: PDFKit.PDFDocument, x: number, y: number): void {
-  // Rounded blue square icon matching Navbar.tsx
   doc.save();
-  doc.roundedRect(x, y, 28, 28, 6).fill(COLORS.electric);
-  doc
-    .circle(x + 14, y + 14, 8.5)
-    .lineWidth(1.8)
-    .strokeColor(COLORS.white)
-    .stroke();
-  doc
-    .moveTo(x + 14, y + 8.5)
-    .lineTo(x + 14, y + 14)
-    .lineTo(x + 18, y + 16)
-    .lineWidth(1.8)
-    .strokeColor(COLORS.white)
-    .stroke();
-
-  // Wordmark
-  doc
-    .font("Helvetica-Bold")
-    .fontSize(19)
-    .fillColor(COLORS.ink)
-    .text("Mobiliti", x + 36, y + 4, { continued: true })
-    .fillColor(COLORS.electric)
-    .text("Q");
+  // ponytail: embed official trimmed PNG directly, fallback to text if asset missing
+  if (fs.existsSync(LOGO_PATH)) {
+    doc.image(LOGO_PATH, x, y, { height: 26 });
+  } else {
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(19)
+      .fillColor(COLORS.ink)
+      .text("Mobiliti", x, y + 4, { continued: true })
+      .fillColor(COLORS.electric)
+      .text("Q");
+  }
   doc.restore();
 }
 

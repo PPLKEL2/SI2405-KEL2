@@ -136,26 +136,15 @@ export function Navbar() {
       <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-4 px-5 lg:px-8">
         <Link
           href="/"
-          className="inline-flex shrink-0 items-center gap-2.5 font-heading text-[19px] font-extrabold tracking-tight text-slate-900"
+          aria-label="MobilitiQ Beranda"
+          className="inline-flex shrink-0 items-center"
         >
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#2563EB] text-white shadow-xs">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 6v6l4 2" />
-            </svg>
-          </span>
-          <span>
-            Mobiliti<span className="text-[#2563EB]">Q</span>
-          </span>
+          {/* ponytail: native img avoids next/image print/SSR overhead for static brand logo */}
+          <img
+            src="/mobilitiq-logo.png"
+            alt="MobilitiQ"
+            className="h-8 w-auto object-contain"
+          />
         </Link>
 
         {/* Desktop Navigation */}

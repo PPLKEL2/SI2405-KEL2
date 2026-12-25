@@ -800,7 +800,7 @@ export default function BatteryReplacementCostCalculatorPage() {
                   value={batteryCapacityKwh}
                   onChange={(e) => {
                     setSelectedEvId("custom");
-                    setBatteryCapacityKwh(e.target.value);
+                    setBatteryCapacityKwh(e.target.value.replace(/[^0-9.,]/g, ""));
                   }}
                   placeholder="Contoh: 40"
                   className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs font-semibold num text-slate-900 focus:border-[#2563EB] focus:outline-none"
@@ -872,7 +872,7 @@ export default function BatteryReplacementCostCalculatorPage() {
                   inputMode="numeric"
                   data-testid="price-per-kwh-input"
                   value={customPricePerKwhIdr}
-                  onChange={(e) => setCustomPricePerKwhIdr(e.target.value)}
+                  onChange={(e) => setCustomPricePerKwhIdr(e.target.value.replace(/[^0-9]/g, ""))}
                   className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs font-semibold num text-slate-900 focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
@@ -896,7 +896,7 @@ export default function BatteryReplacementCostCalculatorPage() {
                   inputMode="numeric"
                   data-testid="installation-fee-input"
                   value={customInstallationFeeIdr}
-                  onChange={(e) => setCustomInstallationFeeIdr(e.target.value)}
+                  onChange={(e) => setCustomInstallationFeeIdr(e.target.value.replace(/[^0-9]/g, ""))}
                   className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs font-semibold num text-slate-900 focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
@@ -960,7 +960,7 @@ export default function BatteryReplacementCostCalculatorPage() {
                   inputMode="numeric"
                   data-testid="horizon-years-input"
                   value={horizonYears}
-                  onChange={(e) => setHorizonYears(e.target.value)}
+                  onChange={(e) => setHorizonYears(e.target.value.replace(/[^0-9]/g, ""))}
                   className="h-8 w-24 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold num text-slate-900 focus:border-[#2563EB] focus:outline-none"
                 />
                 <span className="text-[11px] text-slate-500">

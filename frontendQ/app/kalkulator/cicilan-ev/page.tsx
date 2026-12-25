@@ -355,7 +355,7 @@ export default function CicilanEvPage() {
                 autoComplete="off"
                 value={rateInput}
                 onChange={(e) => {
-                  setRateInput(e.target.value);
+                  setRateInput(e.target.value.replace(/[^0-9.,]/g, ""));
                   setServerError(null);
                 }}
                 className={inputCls(rateError !== null)}

@@ -39,30 +39,28 @@ calculationsRouter.get("/health", (_req: Request, res: Response) => {
   });
 });
 
+function buildReferenceBootstrapData() {
+  return {
+    icePresets: ICE_VEHICLE_PRESETS,
+    evMaintenancePresets: EV_MAINTENANCE_PRESETS,
+    originPresets: ORIGIN_LOCATION_PRESETS,
+    batteryDegradationModels: BATTERY_DEGRADATION_MODELS,
+    batteryReplacementPresets: BATTERY_REPLACEMENT_PRICE_PRESETS,
+    energyTariffs: energyTariffRepository.getActiveTariffs(),
+    evIncentives: evIncentiveRepository.getActivePolicies(),
+    evModels: evModelRepository.list({ activeOnly: true }),
+    facilities: facilityRepository.listFacilities({ activeOnly: true }),
+    homeChargers: homeChargerRepository.listActive(),
+  };
+}
+
 // Bootstrap data referensi untuk kalkulator & halaman pengguna (dapat diakses pengunjung/guest)
 calculationsRouter.get(
-  "/reference/bootstrap",
+  ["/reference/bootstrap", "/calculations/tco-components"],
   (_req: Request, res: Response) => {
-    const activeTariffs = energyTariffRepository.getActiveTariffs();
-    const activeIncentives = evIncentiveRepository.getActivePolicies();
-    const activeEvModels = evModelRepository.list({ activeOnly: true });
-    const activeFacilities = facilityRepository.listFacilities({ activeOnly: true });
-    const activeHomeChargers = homeChargerRepository.listActive();
-
     res.json({
       success: true,
-      data: {
-        icePresets: ICE_VEHICLE_PRESETS,
-        evMaintenancePresets: EV_MAINTENANCE_PRESETS,
-        originPresets: ORIGIN_LOCATION_PRESETS,
-        batteryDegradationModels: BATTERY_DEGRADATION_MODELS,
-        batteryReplacementPresets: BATTERY_REPLACEMENT_PRICE_PRESETS,
-        energyTariffs: activeTariffs,
-        evIncentives: activeIncentives,
-        evModels: activeEvModels,
-        facilities: activeFacilities,
-        homeChargers: activeHomeChargers,
-      },
+      data: buildReferenceBootstrapData(),
       timestamp: new Date().toISOString(),
     });
   }

@@ -199,6 +199,7 @@ create index if not exists ev_purchase_plans_user_idx on public.ev_purchase_plan
 -- 11. Riwayat simulasi pengguna (input & hasil disimpan sebagai JSON) ----
 create table if not exists public.simulation_history (
   id             text primary key,
+  user_id        text,
   module         text not null,
   scenario_name  text not null,
   created_at     timestamptz not null default now(),
@@ -206,6 +207,7 @@ create table if not exists public.simulation_history (
   result         jsonb not null default '{}'::jsonb
 );
 create index if not exists simulation_history_created_idx on public.simulation_history (created_at desc);
+create index if not exists simulation_history_user_idx on public.simulation_history (user_id, created_at desc);
 
 -- 12. Keamanan ---------------------------------------------------------
 -- Backend mengakses database memakai SERVICE ROLE KEY (melewati RLS).
