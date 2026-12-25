@@ -313,7 +313,7 @@ export function Navbar() {
           {/* Mobile hamburger */}
           <button
             type="button"
-            className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
+            className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Buka menu"
           >
@@ -337,7 +337,7 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="max-h-[calc(100vh-64px)] overflow-y-auto border-t border-slate-200 bg-white px-5 pb-5 pt-3 lg:hidden">
+        <div className="max-h-[calc(100dvh-64px)] overflow-y-auto border-t border-slate-200 bg-white px-5 pb-6 pt-3 shadow-lg lg:hidden">
           {isUserRole && (
             <div className="mb-3 space-y-3 border-b border-slate-100 pb-3">
               {USER_CALCULATOR_GROUPS.map((group) => (
@@ -351,7 +351,7 @@ export function Navbar() {
                         key={link.href}
                         href={link.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex h-9 items-center rounded-xl px-3 text-sm font-semibold transition ${
+                        className={`flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold transition ${
                           pathname === link.href
                             ? "bg-[#EEF5FF] text-[#2563EB]"
                             : "text-slate-700 hover:bg-slate-50"
@@ -372,7 +372,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex h-10 items-center rounded-xl px-3 text-sm font-semibold transition ${
+                className={`flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold transition ${
                   pathname === link.href
                     ? "bg-[#EEF5FF] text-[#2563EB]"
                     : "text-slate-700 hover:bg-slate-50"

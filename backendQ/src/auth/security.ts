@@ -13,7 +13,14 @@ export function getSessionTtlSeconds(): number {
   return 24 * 60 * 60; // Default: 86.400 detik (24 jam)
 }
 
-const activeSessions = new Map<string, SessionPayload>();
+const revokedSessions = new Set<string>();
+
+interface SignedSessionClaims {
+  sid: string;
+  uid: string;
+  iat: number;
+  exp: number;
+}
 
 function getSigningSecret(): string {
   return (
@@ -57,29 +64,39 @@ export function toPublicUser(user: UserAccount | SessionPayload) {
   };
 }
 
-function signSessionId(sessionId: string): string {
+function signSessionClaims(claims: SignedSessionClaims): string {
+  const payloadB64 = Buffer.from(JSON.stringify(claims), "utf8").toString("base64url");
   const hmac = crypto
     .createHmac("sha256", getSigningSecret())
-    .update(sessionId)
+    .update(payloadB64)
     .digest("hex");
-  return `${sessionId}.${hmac}`;
+  return `${payloadB64}.${hmac}`;
 }
 
-function verifySignedToken(token: string): string | null {
+function verifySignedToken(token: string): SignedSessionClaims | null {
   const dotIdx = token.lastIndexOf(".");
   if (dotIdx <= 0) return null;
-  const sessionId = token.slice(0, dotIdx);
+  const payloadB64 = token.slice(0, dotIdx);
   const providedHmac = token.slice(dotIdx + 1);
   const expectedHmac = crypto
     .createHmac("sha256", getSigningSecret())
-    .update(sessionId)
+    .update(payloadB64)
     .digest("hex");
 
   const expectedBuf = Buffer.from(expectedHmac, "hex");
   const providedBuf = Buffer.from(providedHmac, "hex");
   if (expectedBuf.length !== providedBuf.length) return null;
   if (!crypto.timingSafeEqual(expectedBuf, providedBuf)) return null;
-  return sessionId;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(payloadB64, "base64url").toString("utf8")
+    ) as SignedSessionClaims;
+    if (!parsed?.sid || !parsed?.uid || typeof parsed.exp !== "number") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 export function createSessionForUser(user: UserAccount): {
@@ -87,9 +104,8 @@ export function createSessionForUser(user: UserAccount): {
   session: SessionPayload;
 } {
   const sessionId = crypto.randomBytes(24).toString("hex");
-  const now = new Date();
-  const ttlMs = getSessionTtlSeconds() * 1000;
-  const expires = new Date(now.getTime() + ttlMs);
+  const nowMs = Date.now();
+  const expMs = nowMs + getSessionTtlSeconds() * 1000;
 
   const session: SessionPayload = {
     sessionId,
@@ -100,22 +116,21 @@ export function createSessionForUser(user: UserAccount): {
     organizationName: user.organizationName,
     city: user.city,
     homePowerVa: user.homePowerVa,
-    createdAt: now.toISOString(),
-    expiresAt: expires.toISOString(),
+    createdAt: new Date(nowMs).toISOString(),
+    expiresAt: new Date(expMs).toISOString(),
   };
 
-  activeSessions.set(sessionId, session);
   return {
-    signedToken: signSessionId(sessionId),
+    signedToken: signSessionClaims({ sid: sessionId, uid: user.id, iat: nowMs, exp: expMs }),
     session,
   };
 }
 
 export function destroySessionByToken(token: string | undefined): void {
   if (!token) return;
-  const sessionId = verifySignedToken(token);
-  if (sessionId) {
-    activeSessions.delete(sessionId);
+  const claims = verifySignedToken(token);
+  if (claims?.sid) {
+    revokedSessions.add(claims.sid);
   }
 }
 
@@ -140,24 +155,30 @@ export function getSessionFromRequest(req: Request): SessionPayload | null {
   const rawToken = cookies[SESSION_COOKIE_NAME];
   if (!rawToken) return null;
 
-  const sessionId = verifySignedToken(rawToken);
-  if (!sessionId) return null;
+  const claims = verifySignedToken(rawToken);
+  if (!claims) return null;
 
-  const session = activeSessions.get(sessionId);
-  if (!session) return null;
-
-  if (Date.now() > new Date(session.expiresAt).getTime()) {
-    activeSessions.delete(sessionId);
+  if (revokedSessions.has(claims.sid) || Date.now() > claims.exp) {
     return null;
   }
 
-  const user = userRepository.findById(session.userId);
+  const user = userRepository.findById(claims.uid);
   if (!user || !user.isActive) {
-    activeSessions.delete(sessionId);
     return null;
   }
 
-  return session;
+  return {
+    sessionId: claims.sid,
+    userId: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    organizationName: user.organizationName,
+    city: user.city,
+    homePowerVa: user.homePowerVa,
+    createdAt: new Date(claims.iat).toISOString(),
+    expiresAt: new Date(claims.exp).toISOString(),
+  };
 }
 
 /**
