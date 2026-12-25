@@ -118,7 +118,7 @@ authRouter.post("/register", async (req: Request, res: Response) => {
   });
 });
 
-authRouter.post("/login", (req: Request, res: Response) => {
+authRouter.post("/login", async (req: Request, res: Response) => {
   const email = String(req.body?.email ?? "").trim();
   const password = String(req.body?.password ?? "");
 
@@ -131,7 +131,11 @@ authRouter.post("/login", (req: Request, res: Response) => {
     return;
   }
 
-  const user = userRepository.findByEmail(email);
+  let user = userRepository.findByEmail(email);
+  if (!user) {
+    await userRepository.syncFromDb();
+    user = userRepository.findByEmail(email);
+  }
   if (!user || !user.isActive || !verifyPassword(password, user.passwordHash)) {
     res.status(401).json({
       success: false,

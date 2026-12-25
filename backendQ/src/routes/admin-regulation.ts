@@ -281,7 +281,8 @@ const serializeAdminUser = (u: UserAccount) => ({
 adminRegulationRouter.get(
   "/admin/users",
   requireRole("SUPERADMIN"),
-  (req: Request, res: Response) => {
+  async (req: Request, res: Response) => {
+    await userRepository.syncFromDb();
     const roleFilter = req.query.role ? String(req.query.role).toUpperCase() : "";
     const q = req.query.q ? String(req.query.q).trim().toLowerCase() : "";
 
@@ -311,11 +312,12 @@ adminRegulationRouter.post(
   "/admin/users",
   requireRole("SUPERADMIN"),
   async (req: Request, res: Response) => {
+    await userRepository.syncFromDb();
     const body = req.body ?? {};
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    const role = String(body.role || "USER").toUpperCase() as UserRole;
+    const role = String(body.role || "MITRA").toUpperCase() as UserRole;
     const organizationName = String(body.organizationName || "").trim() || undefined;
     const city = String(body.city || "").trim() || undefined;
 
@@ -331,8 +333,11 @@ adminRegulationRouter.post(
       res.status(400).json({ success: false, error: "Kata sandi minimal 8 karakter." });
       return;
     }
-    if (role !== "USER" && role !== "MITRA") {
-      res.status(400).json({ success: false, error: "Peran yang dapat dibuat hanya USER atau MITRA." });
+    if (role !== "MITRA" && role !== "SUPERADMIN") {
+      res.status(400).json({
+        success: false,
+        error: "Dari panel Superadmin hanya dapat membuat akun MITRA atau SUPERADMIN. Akun Pengguna mendaftar melalui halaman /register.",
+      });
       return;
     }
     if (userRepository.findByEmail(email)) {
@@ -340,7 +345,7 @@ adminRegulationRouter.post(
       return;
     }
 
-    const prefix = role === "MITRA" ? "usr-mitra" : "usr-pengguna";
+    const prefix = role === "SUPERADMIN" ? "usr-superadmin" : "usr-mitra";
     const newUser: UserAccount = {
       id: `${prefix}-${crypto.randomBytes(4).toString("hex")}`,
       email,
@@ -363,7 +368,7 @@ adminRegulationRouter.post(
 
     res.status(201).json({
       success: true,
-      message: `Akun ${role === "MITRA" ? "Admin Mitra" : "Pengguna"} berhasil dibuat.`,
+      message: `Akun ${role === "SUPERADMIN" ? "Superadmin" : "Admin Mitra"} berhasil dibuat.`,
       data: serializeAdminUser(newUser),
     });
   }
@@ -373,6 +378,7 @@ adminRegulationRouter.patch(
   "/admin/users/:id",
   requireRole("SUPERADMIN"),
   async (req: Request, res: Response) => {
+    await userRepository.syncFromDb();
     const targetId = String(req.params.id);
     const target = userRepository.findById(targetId);
     if (!target) {
@@ -413,6 +419,7 @@ adminRegulationRouter.delete(
   "/admin/users/:id",
   requireRole("SUPERADMIN"),
   async (req: Request, res: Response) => {
+    await userRepository.syncFromDb();
     const targetId = String(req.params.id);
     const target = userRepository.findById(targetId);
     if (!target) {

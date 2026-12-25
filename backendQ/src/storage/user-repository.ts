@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { dataStore } from "./db.js";
+import { dataStore, isDbEnabled, reloadTableFromDb } from "./db.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { UserAccount } from "../types/domain.js";
@@ -94,6 +94,20 @@ class UserRepository {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     dataStore.write(USERS_FILE, JSON.stringify(this.users, null, 2));
+  }
+
+  public async syncFromDb(): Promise<void> {
+    if (!isDbEnabled()) return;
+    await reloadTableFromDb(USERS_FILE);
+    try {
+      const parsed = JSON.parse(dataStore.read(USERS_FILE));
+      if (Array.isArray(parsed)) {
+        this.users = parsed;
+        this.initialized = true;
+      }
+    } catch {
+      // Pertahankan cache saat ini bila JSON gagal diparse
+    }
   }
 
   public getAllUsers(): UserAccount[] {

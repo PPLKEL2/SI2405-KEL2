@@ -131,6 +131,18 @@ async function syncTable(file: string, rows: Row[]): Promise<void> {
   }
 }
 
+/** Memuat ulang satu tabel dari Supabase ke cache memori agar sinkron lintas instance serverless. */
+export async function reloadTableFromDb(file: string): Promise<void> {
+  if (!isDbEnabled()) return;
+  const { table, pk } = tableOf(file);
+  const sb = getSupabase();
+  const { data, error } = await sb.from(table).select("*").order(pk, { ascending: true });
+  if (error) {
+    throw new Error(`[DB] Gagal memuat ulang tabel "${table}": ${error.message}`);
+  }
+  cache.set(path.basename(file), JSON.stringify((data ?? []).map((r) => fromDbRow(r as Row))));
+}
+
 /** Menunggu seluruh antrian penulisan ke Supabase selesai (dipakai script & shutdown). */
 export function flushDatabase(): Promise<void> {
   return queue;

@@ -18,7 +18,7 @@ const INITIAL_FORM = {
   name: "",
   email: "",
   password: "",
-  role: "MITRA" as "USER" | "MITRA",
+  role: "MITRA" as "MITRA" | "SUPERADMIN",
   organizationName: "",
   city: "",
 };
@@ -182,12 +182,26 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      {/* Form Tambah Akun User / Admin Mitra */}
+      {/* Form Tambah Akun Admin Mitra / Superadmin */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 className="text-base font-bold text-slate-900">Tambah Akun Pengguna / Admin Mitra</h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Buat akun Admin Mitra (dealer/SPKLU) atau akun Pengguna baru secara langsung.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Tambah Akun Admin Mitra / Superadmin</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Khusus pembuatan akun internal (Admin Mitra dealer/SPKLU atau Superadmin). Akun Pengguna mendaftar mandiri lewat halaman /register.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              loadUsers();
+            }}
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+          >
+            Segarkan Daftar
+          </button>
+        </div>
 
         <form onSubmit={handleCreate} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <input
@@ -217,11 +231,11 @@ export default function AdminUsersPage() {
           />
           <select
             value={form.role}
-            onChange={(e) => setForm({ ...form, role: e.target.value as "USER" | "MITRA" })}
+            onChange={(e) => setForm({ ...form, role: e.target.value as "MITRA" | "SUPERADMIN" })}
             className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#2563EB] focus:outline-none"
           >
             <option value="MITRA">Admin Mitra (MITRA)</option>
-            <option value="USER">Pengguna (USER)</option>
+            <option value="SUPERADMIN">Superadmin (SUPERADMIN)</option>
           </select>
           <input
             type="text"
