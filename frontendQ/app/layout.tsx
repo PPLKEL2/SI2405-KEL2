@@ -24,10 +24,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" className="h-full">
-      <body className="flex min-h-full flex-col bg-[#f8fafc] text-slate-900 antialiased">
+      <body className="flex min-h-full w-full max-w-full flex-col overflow-x-clip bg-[#f8fafc] text-slate-900 antialiased">
         <AuthProvider>
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <main className="w-full max-w-full flex-1 overflow-x-clip">{children}</main>
           <Footer />
           <MobileBottomNav />
         </AuthProvider>

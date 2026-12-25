@@ -262,7 +262,7 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-64px)] bg-[#F8FAFC]">
+    <div className="flex min-h-[calc(100vh-64px)] w-full max-w-full overflow-x-clip bg-[#F8FAFC]">
       <aside className="no-print hidden w-60 flex-shrink-0 border-r border-slate-200 bg-white py-6 lg:block">
         <div className="px-4">
           <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -342,7 +342,7 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex w-full min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Mobile & Tablet Sticky Quick-Nav Strip (< 1024px) */}
         <div className="no-print sticky top-16 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-5 lg:hidden">
           <button

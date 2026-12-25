@@ -132,8 +132,8 @@ export function Navbar() {
       : null;
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-4 px-5 lg:px-8">
+    <header className="no-print sticky top-0 z-40 w-full max-w-full border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-8">
         <Link
           href="/"
           aria-label="MobilitiQ Beranda"
@@ -143,7 +143,7 @@ export function Navbar() {
           <img
             src="/mobilitiq-logo.png"
             alt="MobilitiQ"
-            className="h-8 w-auto object-contain"
+            className="h-7 w-auto object-contain sm:h-8"
           />
         </Link>
 
@@ -238,10 +238,10 @@ export function Navbar() {
         </nav>
 
         {/* Right CTA / User Status */}
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {user ? (
-            <div className="flex items-center gap-3">
-              <div className="hidden text-right sm:block">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="hidden text-right md:block">
                 <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                   <span className="text-xs font-bold text-slate-900">{user.name}</span>
                   {roleLabel && (
@@ -256,7 +256,7 @@ export function Navbar() {
                 <p className="text-[11px] text-slate-500">{user.city || user.email}</p>
               </div>
 
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-[#2563EB] text-xs font-bold text-white shadow-xs">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#2563EB] text-xs font-bold text-white shadow-xs">
                 {user.name
                   ? user.name
                       .split(" ")
@@ -272,7 +272,7 @@ export function Navbar() {
                 data-testid="logout-button"
                 onClick={logout}
                 title="Keluar dari akun"
-                className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                className="hidden h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:grid"
                 aria-label="Keluar"
               >
                 <svg
@@ -296,14 +296,14 @@ export function Navbar() {
               <Link
                 href="/register"
                 data-testid="nav-register-link"
-                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB]"
+                className="hidden h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[#2563EB] hover:text-[#2563EB] sm:inline-flex"
               >
                 Daftar
               </Link>
               <Link
                 href="/login"
                 data-testid="nav-login-link"
-                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+                className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#1D4ED8] sm:px-4"
               >
                 Masuk
               </Link>
@@ -313,7 +313,7 @@ export function Navbar() {
           {/* Mobile hamburger */}
           <button
             type="button"
-            className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 lg:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Buka menu"
           >
