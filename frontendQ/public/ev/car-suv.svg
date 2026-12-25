@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EFF6FF"/>
+      <stop offset="1" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="suv" x1="110" y1="130" x2="535" y2="285" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2563EB"/>
+      <stop offset="1" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <ellipse cx="320" cy="318" rx="235" ry="20" fill="#94A3B8" opacity="0.45"/>
+  <!-- SUV EV Body -->
+  <path d="M112 268 L120 184 L164 134 C180 122 208 118 250 118 H378 C416 118 446 138 470 182 L522 198 C534 204 540 224 536 254 C534 266 524 272 508 272 H132 C118 272 112 270 112 268 Z" fill="url(#suv)" stroke="#1E3A8A" stroke-width="3"/>
+  <!-- Windows -->
+  <path d="M168 182 L192 136 H376 C406 136 428 152 448 182 Z" fill="#0F172A"/>
+  <rect x="276" y="136" width="8" height="46" fill="#334155"/>
+  <rect x="358" y="136" width="8" height="46" fill="#334155"/>
+  <!-- Cladding & LED -->
+  <path d="M196 238 H464" stroke="#93C5FD" stroke-width="4" stroke-linecap="round"/>
+  <path d="M492 208 L532 214 L528 226 L490 220 Z" fill="#38BDF8"/>
+  <rect x="118" y="206" width="24" height="10" rx="4" fill="#F87171"/>
+  <!-- Wheels -->
+  <circle cx="204" cy="274" r="44" fill="#0F172A"/>
+  <circle cx="204" cy="274" r="27" fill="#E2E8F0"/>
+  <circle cx="204" cy="274" r="10" fill="#2563EB"/>
+  <circle cx="456" cy="274" r="44" fill="#0F172A"/>
+  <circle cx="456" cy="274" r="27" fill="#E2E8F0"/>
+  <circle cx="456" cy="274" r="10" fill="#2563EB"/>
+</svg>

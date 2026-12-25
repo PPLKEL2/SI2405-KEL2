@@ -20,6 +20,22 @@ interface EvModel {
   dcChargerKw?: number;
   warrantyLabel: string;
   promoLabel?: string;
+  imageUrl?: string;
+}
+
+function resolveEvImage(m: EvModel): string {
+  if (m.imageUrl) return m.imageUrl;
+  const key = `${m.id} ${m.brand} ${m.modelName}`.toLowerCase();
+  if (m.category === "Motor") {
+    if (/fox 500|cervo|one xp|tx-3000|cuv|cavalry/.test(key) || m.motorPowerKw >= 4) {
+      return "/ev/scooter-maxi.svg";
+    }
+    return "/ev/scooter-commuter.svg";
+  }
+  if (/seal(?!ion)|ioniq 6/.test(key)) return "/ev/car-sedan.svg";
+  if (/air ev|binguo|atto 1|seagull|vf 3|v-ii/.test(key)) return "/ev/car-city.svg";
+  if (/cloud|dolphin|ioniq 5|mg 4|mg4/.test(key)) return "/ev/car-hatchback.svg";
+  return "/ev/car-suv.svg";
 }
 
 interface EvIncentive {
@@ -574,6 +590,26 @@ export default function EvCatalogFilterPage() {
                 className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-[#2563EB]"
               >
                 <div>
+                  <div className="relative -mx-5 -mt-5 mb-4 overflow-hidden rounded-t-2xl border-b border-slate-100 bg-slate-50">
+                    <div className="aspect-[16/10] w-full overflow-hidden">
+                      <img
+                        src={resolveEvImage(m)}
+                        alt={`${m.brand} ${m.modelName}`}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    </div>
+                    <span className="absolute left-3 top-3 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#2563EB] shadow-xs backdrop-blur">
+                      {m.category}
+                    </span>
+                    {m.promoLabel && (
+                      <span className="absolute right-3 top-3 rounded-md bg-emerald-600/90 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs backdrop-blur">
+                        {m.promoLabel}
+                      </span>
+                    )}
+                  </div>
+
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-xs text-slate-400">{m.brand}</span>
@@ -581,9 +617,6 @@ export default function EvCatalogFilterPage() {
                         {m.modelName}
                       </h3>
                     </div>
-                    <span className="rounded-md bg-[#EEF5FF] px-2 py-0.5 text-[10px] font-bold text-[#2563EB]">
-                      {m.category}
-                    </span>
                   </div>
 
                   {(() => {

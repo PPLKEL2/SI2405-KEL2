@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="hatch" x1="120" y1="150" x2="520" y2="285" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#CBD5E1"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <ellipse cx="320" cy="316" rx="225" ry="19" fill="#94A3B8" opacity="0.45"/>
+  <!-- Hatchback EV Body -->
+  <path d="M126 268 L138 202 L188 150 C208 134 238 130 282 130 H366 C406 130 436 146 462 184 L512 206 C524 214 528 232 524 256 C522 268 512 272 496 272 H146 C132 272 124 270 126 268 Z" fill="url(#hatch)" stroke="#94A3B8" stroke-width="3"/>
+  <!-- Black Roof & Windows -->
+  <path d="M198 190 L226 146 H364 C394 146 418 160 442 190 Z" fill="#0F172A"/>
+  <rect x="316" y="146" width="8" height="44" fill="#334155"/>
+  <!-- Side Accent & Lights -->
+  <path d="M190 236 H452" stroke="#2563EB" stroke-width="4" stroke-linecap="round"/>
+  <path d="M484 212 L520 218 L516 230 L482 224 Z" fill="#3B82F6"/>
+  <rect x="132" y="212" width="22" height="10" rx="4" fill="#EF4444"/>
+  <!-- Wheels -->
+  <circle cx="212" cy="274" r="40" fill="#0F172A"/>
+  <circle cx="212" cy="274" r="24" fill="#E2E8F0"/>
+  <circle cx="212" cy="274" r="9" fill="#2563EB"/>
+  <circle cx="446" cy="274" r="40" fill="#0F172A"/>
+  <circle cx="446" cy="274" r="24" fill="#E2E8F0"/>
+  <circle cx="446" cy="274" r="9" fill="#2563EB"/>
+</svg>
