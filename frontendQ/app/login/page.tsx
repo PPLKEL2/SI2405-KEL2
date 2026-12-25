@@ -48,7 +48,12 @@ export default function LoginPage() {
         rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && rawRedirect !== "/login"
           ? rawRedirect
           : null;
-      router.push(safeRedirect || res.data.redirectTo || "/kalkulator/bbm");
+      // ponytail: land regular USER on logged-in home dashboard (/); keep MITRA/SUPERADMIN portals intact
+      const defaultTarget =
+        !res.data.redirectTo || res.data.redirectTo === "/kalkulator/bbm"
+          ? "/"
+          : res.data.redirectTo;
+      router.push(safeRedirect || defaultTarget);
     } catch (err) {
       if (err instanceof ApiHttpError) {
         setErrorMessage(err.message);

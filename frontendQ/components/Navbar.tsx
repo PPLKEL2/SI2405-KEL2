@@ -154,6 +154,19 @@ export function Navbar() {
           aria-label="Menu navigasi"
         >
           {isUserRole && (
+            <Link
+              href="/"
+              className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                pathname === "/"
+                  ? "bg-[#EEF5FF] text-[#2563EB]"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              Beranda
+            </Link>
+          )}
+
+          {isUserRole && (
             <div ref={dropdownRef} className="relative">
               <button
                 type="button"
@@ -341,6 +354,17 @@ export function Navbar() {
         <div className="max-h-[calc(100dvh-64px)] overflow-y-auto border-t border-slate-200 bg-white px-5 pb-6 pt-3 shadow-lg lg:hidden">
           {isUserRole && (
             <div className="mb-3 space-y-3 border-b border-slate-100 pb-3">
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className={`flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold transition ${
+                  pathname === "/"
+                    ? "bg-[#EEF5FF] text-[#2563EB]"
+                    : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                Beranda
+              </Link>
               {USER_CALCULATOR_GROUPS.map((group) => (
                 <div key={group.title}>
                   <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
