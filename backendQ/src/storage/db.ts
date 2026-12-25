@@ -45,7 +45,13 @@ const cache = new Map<string, string>();
 let queue: Promise<void> = Promise.resolve();
 let lastSyncError: string | null = null;
 
+const isTestProcess =
+  process.env.NODE_ENV === "test" ||
+  process.execArgv.includes("--test") ||
+  process.argv.some((a) => a.includes("--test") || a.includes(".test."));
+
 export function isDbEnabled(): boolean {
+  if (isTestProcess) return false;
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
