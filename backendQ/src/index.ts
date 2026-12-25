@@ -10,7 +10,7 @@ import { adminRegulationRouter } from "./routes/admin-regulation.js";
 import { evPurchasePlansRouter } from "./routes/ev-purchase-plans.js";
 import { reportsRouter } from "./routes/reports.js";
 import { homeChargersRouter } from "./routes/home-chargers.js";
-import { initDatabase } from "./storage/db.js";
+import { initDatabase, flushDatabase } from "./storage/db.js";
 
 export const app = express();
 app.set("trust proxy", 1);
@@ -52,6 +52,20 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   }
   next();
 });
+
+// Flush Supabase writes before serverless response ends on Vercel
+if (process.env.VERCEL === "1") {
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+      const originalEnd = res.end.bind(res);
+      res.end = ((...args: Parameters<Response["end"]>) => {
+        flushDatabase().finally(() => originalEnd(...args));
+        return res;
+      }) as Response["end"];
+    }
+    next();
+  });
+}
 
 // Root welcome & API explorer (menampilkan katalog API saat membuka localhost:4000)
 const handleRootExplorer = (req: Request, res: Response) => {
@@ -277,14 +291,27 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ success: false, error: message });
 });
 
+let dbInitPromise: Promise<void> | null = null;
+
+export function ensureDatabaseReady(): Promise<void> {
+  if (!dbInitPromise) {
+    dbInitPromise = initDatabase().catch((err) => {
+      dbInitPromise = null;
+      throw err;
+    });
+  }
+  return dbInitPromise;
+}
+
 const PORT = Number(process.env.PORT || 4000);
 const isTestRunner =
   process.env.NODE_ENV === "test" ||
   process.execArgv.includes("--test") ||
   process.argv.some((arg) => arg.includes("--test") || arg.includes(".test."));
+const isVercel = process.env.VERCEL === "1";
 
-if (!isTestRunner) {
-  initDatabase()
+if (!isTestRunner && !isVercel) {
+  ensureDatabaseReady()
     .then(() => {
       app.listen(PORT, "0.0.0.0", () => {
         console.log(`[MobilitiQ Sprint 1 API] Berjalan di http://localhost:${PORT}`);
@@ -295,4 +322,6 @@ if (!isTestRunner) {
       process.exit(1);
     });
 }
+
+export default app;
 
