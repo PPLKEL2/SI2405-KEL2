@@ -128,6 +128,28 @@ class UserRepository {
     this.saveToFile();
   }
 
+  public updateUser(
+    id: string,
+    patch: Partial<Pick<UserAccount, "name" | "role" | "organizationName" | "city" | "isActive" | "passwordHash">>
+  ): UserAccount | null {
+    this.ensureInitialized();
+    const idx = this.users.findIndex((u) => u.id === id);
+    if (idx === -1) return null;
+    const updated: UserAccount = { ...this.users[idx], ...patch };
+    this.users[idx] = updated;
+    this.saveToFile();
+    return { ...updated };
+  }
+
+  public deleteUser(id: string): boolean {
+    this.ensureInitialized();
+    const prevLen = this.users.length;
+    this.users = this.users.filter((u) => u.id !== id);
+    if (this.users.length === prevLen) return false;
+    this.saveToFile();
+    return true;
+  }
+
   public replaceAllUsers(users: UserAccount[]): void {
     this.users = users.map((u) => ({ ...u }));
     this.initialized = true;

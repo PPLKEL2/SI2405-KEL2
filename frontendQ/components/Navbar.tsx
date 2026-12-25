@@ -70,6 +70,7 @@ const SUPERADMIN_NAV_LINKS: NavLinkItem[] = [
   { label: "Dashboard", href: "/admin" },
   { label: "Tarif Energi", href: "/admin/tarif-energi" },
   { label: "Insentif & Pajak", href: "/admin/insentif-pajak" },
+  { label: "Manajemen Akun", href: "/admin/pengguna" },
   { label: "Katalog EV", href: "/katalog" },
   { label: "Peta Fasilitas", href: "/fasilitas/peta" },
 ];

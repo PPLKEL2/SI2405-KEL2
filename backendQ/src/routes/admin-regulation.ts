@@ -1,8 +1,11 @@
+import crypto from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import { requireAuth, requireRole } from "../auth/security.js";
+import { hashPassword, requireRole, toPublicUser } from "../auth/security.js";
 import { energyTariffRepository } from "../storage/energy-tariff-repository.js";
 import { evIncentiveRepository } from "../storage/ev-incentive-repository.js";
-import type { ApplicableVehicleType } from "../types/domain.js";
+import { userRepository } from "../storage/user-repository.js";
+import { flushAndGetSyncError } from "../storage/db.js";
+import type { ApplicableVehicleType, UserAccount, UserRole } from "../types/domain.js";
 
 export const adminRegulationRouter = Router();
 
@@ -263,6 +266,169 @@ adminRegulationRouter.delete(
     res.json({
       success: true,
       message: "Kebijakan insentif/pajak EV berhasil dihapus.",
+    });
+  }
+);
+
+// ==================== MANAJEMEN AKUN USER & ADMIN MITRA (SUPERADMIN) ====================
+
+const serializeAdminUser = (u: UserAccount) => ({
+  ...toPublicUser(u),
+  isActive: u.isActive,
+  createdAt: u.createdAt,
+});
+
+adminRegulationRouter.get(
+  "/admin/users",
+  requireRole("SUPERADMIN"),
+  (req: Request, res: Response) => {
+    const roleFilter = req.query.role ? String(req.query.role).toUpperCase() : "";
+    const q = req.query.q ? String(req.query.q).trim().toLowerCase() : "";
+
+    let items = userRepository.getAllUsers();
+    if (roleFilter === "USER" || roleFilter === "MITRA" || roleFilter === "SUPERADMIN") {
+      items = items.filter((u) => u.role === roleFilter);
+    }
+    if (q) {
+      items = items.filter(
+        (u) =>
+          u.name.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q) ||
+          (u.organizationName || "").toLowerCase().includes(q) ||
+          (u.city || "").toLowerCase().includes(q)
+      );
+    }
+
+    res.json({
+      success: true,
+      count: items.length,
+      data: items.map(serializeAdminUser),
+    });
+  }
+);
+
+adminRegulationRouter.post(
+  "/admin/users",
+  requireRole("SUPERADMIN"),
+  async (req: Request, res: Response) => {
+    const body = req.body ?? {};
+    const name = String(body.name || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    const role = String(body.role || "USER").toUpperCase() as UserRole;
+    const organizationName = String(body.organizationName || "").trim() || undefined;
+    const city = String(body.city || "").trim() || undefined;
+
+    if (name.length < 2 || name.length > 100) {
+      res.status(400).json({ success: false, error: "Nama lengkap wajib 2–100 karakter." });
+      return;
+    }
+    if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(email)) {
+      res.status(400).json({ success: false, error: "Format email tidak valid." });
+      return;
+    }
+    if (password.length < 8) {
+      res.status(400).json({ success: false, error: "Kata sandi minimal 8 karakter." });
+      return;
+    }
+    if (role !== "USER" && role !== "MITRA") {
+      res.status(400).json({ success: false, error: "Peran yang dapat dibuat hanya USER atau MITRA." });
+      return;
+    }
+    if (userRepository.findByEmail(email)) {
+      res.status(409).json({ success: false, error: "Email sudah terdaftar." });
+      return;
+    }
+
+    const prefix = role === "MITRA" ? "usr-mitra" : "usr-pengguna";
+    const newUser: UserAccount = {
+      id: `${prefix}-${crypto.randomBytes(4).toString("hex")}`,
+      email,
+      name,
+      role,
+      organizationName,
+      city,
+      passwordHash: hashPassword(password),
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    userRepository.addUser(newUser);
+    const syncErr = await flushAndGetSyncError();
+    if (syncErr) {
+      userRepository.removeUserById(newUser.id);
+      res.status(500).json({ success: false, error: `Gagal menyimpan akun ke database: ${syncErr}` });
+      return;
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `Akun ${role === "MITRA" ? "Admin Mitra" : "Pengguna"} berhasil dibuat.`,
+      data: serializeAdminUser(newUser),
+    });
+  }
+);
+
+adminRegulationRouter.patch(
+  "/admin/users/:id",
+  requireRole("SUPERADMIN"),
+  async (req: Request, res: Response) => {
+    const targetId = String(req.params.id);
+    const target = userRepository.findById(targetId);
+    if (!target) {
+      res.status(404).json({ success: false, error: "Akun tidak ditemukan." });
+      return;
+    }
+    if (target.id === req.authSession?.userId || target.role === "SUPERADMIN") {
+      res.status(403).json({
+        success: false,
+        error: "Akun Superadmin tidak dapat dinonaktifkan atau diubah perannya dari sini.",
+      });
+      return;
+    }
+
+    const body = req.body ?? {};
+    const patch: Partial<Pick<UserAccount, "name" | "role" | "organizationName" | "city" | "isActive">> = {};
+    if (typeof body.isActive === "boolean") patch.isActive = body.isActive;
+    if (body.role === "USER" || body.role === "MITRA") patch.role = body.role;
+    if (typeof body.name === "string" && body.name.trim().length >= 2) patch.name = body.name.trim();
+    if (typeof body.organizationName === "string") patch.organizationName = body.organizationName.trim() || undefined;
+    if (typeof body.city === "string") patch.city = body.city.trim() || undefined;
+
+    const updated = userRepository.updateUser(targetId, patch);
+    if (!updated) {
+      res.status(404).json({ success: false, error: "Akun tidak ditemukan." });
+      return;
+    }
+    await flushAndGetSyncError();
+    res.json({
+      success: true,
+      message: `Akun ${updated.name} berhasil diperbarui.`,
+      data: serializeAdminUser(updated),
+    });
+  }
+);
+
+adminRegulationRouter.delete(
+  "/admin/users/:id",
+  requireRole("SUPERADMIN"),
+  async (req: Request, res: Response) => {
+    const targetId = String(req.params.id);
+    const target = userRepository.findById(targetId);
+    if (!target) {
+      res.status(404).json({ success: false, error: "Akun tidak ditemukan." });
+      return;
+    }
+    if (target.id === req.authSession?.userId || target.role === "SUPERADMIN") {
+      res.status(403).json({ success: false, error: "Akun Superadmin tidak dapat dihapus." });
+      return;
+    }
+
+    userRepository.deleteUser(targetId);
+    await flushAndGetSyncError();
+    res.json({
+      success: true,
+      message: `Akun ${target.name} berhasil dihapus.`,
     });
   }
 );
