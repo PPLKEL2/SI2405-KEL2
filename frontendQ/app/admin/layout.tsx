@@ -181,7 +181,7 @@ export default function AdminLayout({
         )}
 
         {/* Desktop Sidebar */}
-        <aside className="hidden md:flex flex-col w-64 border-r border-slate-200 bg-white px-4 py-6 shrink-0 sticky top-0 h-screen">
+        <aside className="hidden md:flex flex-col w-64 border-r border-slate-200 bg-white px-4 py-6 shrink-0 sticky top-16 h-[calc(100vh-64px)] overflow-y-auto">
           <div className="px-3 mb-2 text-[11px] font-bold text-slate-400 tracking-wider">
             KONSOL SUPERADMIN
           </div>

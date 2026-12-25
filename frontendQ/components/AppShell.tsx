@@ -280,8 +280,8 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="flex min-h-[calc(100vh-64px)] w-full max-w-full overflow-x-clip bg-[#F8FAFC]">
-      <aside className="no-print hidden w-60 flex-shrink-0 border-r border-slate-200 bg-white py-6 lg:block">
-        <div className="px-4">
+      <aside className="no-print hidden w-60 flex-shrink-0 border-r border-slate-200 bg-white lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-64px)] lg:overflow-y-auto">
+        <div className="px-4 py-6">
           <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             {user ? "Simulasi & Layanan" : "Fitur Publik (Gratis)"}
           </p>
