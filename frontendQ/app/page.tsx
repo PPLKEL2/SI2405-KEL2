@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useAuth } from "@/lib/auth-context";
+import { LoggedInHomeDashboard } from "@/components/LoggedInHomeDashboard";
 
 export default function HomePage() {
+  const { user } = useAuth();
+
+  if (user) {
+    return <LoggedInHomeDashboard user={user} />;
+  }
 
   return (
     <div className="bg-[#F8FAFC] text-slate-900">
