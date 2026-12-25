@@ -345,7 +345,7 @@ export default function IceMaintenanceCalculatorPage() {
                   </h3>
                 </div>
 
-                <div className="flex items-center gap-6">
+                <div className="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-3 sm:items-center sm:gap-5">
                   <div>
                     <p className="text-[11px] text-slate-400">Total BBM ({ownershipYears} Thn)</p>
                     <p className="num text-base font-extrabold text-slate-900">{formatRupiah(bbmTotal)}</p>
@@ -354,7 +354,7 @@ export default function IceMaintenanceCalculatorPage() {
                     <p className="text-[11px] text-slate-400">Total EV ({ownershipYears} Thn)</p>
                     <p className="num text-base font-extrabold text-[#2563EB]">{formatRupiah(evTotal)}</p>
                   </div>
-                  <div className="rounded-xl bg-emerald-50 px-3 py-1.5 text-right">
+                  <div className="rounded-xl bg-emerald-50 px-3 py-1.5 text-left sm:text-right">
                     <p className="text-[10px] font-bold text-emerald-700">Total Penghematan</p>
                     <p className="num text-base font-extrabold text-emerald-700">{formatRupiah(savingsTotal)}</p>
                   </div>

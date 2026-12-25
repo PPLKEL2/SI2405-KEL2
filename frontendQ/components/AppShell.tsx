@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { MemberGuard, useAuth } from "@/lib/auth-context";
 
 interface AppShellProps {
@@ -214,9 +214,15 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const { user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const activePillRef = useRef<HTMLAnchorElement | null>(null);
 
   useEffect(() => {
     setDrawerOpen(false);
+    activePillRef.current?.scrollIntoView({
+      inline: "center",
+      block: "nearest",
+      behavior: "smooth",
+    });
   }, [pathname]);
 
   const publicLinks = SIDEBAR_LINKS.filter((item) => item.guestAllowed);
@@ -366,6 +372,7 @@ export function AppShell({ children }: AppShellProps) {
               return (
                 <Link
                   key={item.href}
+                  ref={active ? activePillRef : undefined}
                   href={item.href}
                   className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${
                     active
